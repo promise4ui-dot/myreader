@@ -54,7 +54,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;max-height:none;gap:10px;padding:14px 14px 10px}#list{max-height:220px}.drop{display:none}.proj{grid-template-columns:minmax(0,1fr) auto;align-items:center}.proj .pl{display:none}.proj .pb{grid-column:1/-1}}
 </style>
 <aside class="side">
-  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-10</small></div>
+  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-11</small></div>
   <div class="proj"><span class="pl">프로젝트</span><select id="projSel" aria-label="프로젝트 선택"></select><div class="pb"><button class="link" data-act="projNew">+ 새 프로젝트</button><button class="link" data-act="projRen">이름 바꾸기</button><button class="link" data-act="projDel">삭제</button></div></div>
   <button class="btn" data-act="openAdd">+ 자료 추가</button>
   <div class="drop" id="drop">파일을 여기로 끌어다 놓기<br><small>PDF · 이미지 · 음성 · 영상 · 텍스트</small></div>
@@ -175,7 +175,8 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
 <dialog id="setDlg">
   <div class="dh"><h2>설정 · API 키</h2><button class="link" data-act="closeDlg">닫기</button></div>
   <div class="db">
-    <p class="note">모두 무료로 쓸 수 있는 연결이에요. 키는 이 브라우저 안에만 저장돼요.</p>
+    <div id="srvBox" hidden></div>
+    <p class="note" id="keyNote">모두 무료로 쓸 수 있는 연결이에요. 키는 이 브라우저 안에만 저장돼요.</p>
     <label>Gemini API 키 (aistudio.google.com, 무료 등급)<input id="sGeminiKey" type="password" autocomplete="off" placeholder="AIza..."></label>
     <label>Gemini 모델<div class="row"><input id="sGeminiModel" list="gModels"><button class="btn" data-act="loadModels" data-p="gemini">목록 불러오기</button></div></label>
     <datalist id="gModels"></datalist>
@@ -233,10 +234,46 @@ if(!PN[S.provider])S.provider='free';if(S.geminiModel&&!/^gemini-\d+(\.\d+)?-(fl
 let dbp=null;
 function db(){return dbp??=new Promise((res,rej)=>{const r=indexedDB.open('myreader',2);r.onupgradeneeded=()=>{const d=r.result;for(const [n,k] of [['items','id'],['outputs','key'],['projects','id']])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:k})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function tx(st,mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r?r.result:undefined);t.onerror=()=>rej(t.error)})}
-const dbAll=st=>tx(st,'readonly',s=>s.getAll());
-const dbPut=(st,v)=>tx(st,'readwrite',s=>s.put(v));
-const dbDel=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
-const dbGet=(st,k)=>tx(st,'readonly',s=>s.get(k));
+const ldbAll=st=>tx(st,'readonly',s=>s.getAll());
+const ldbPut=(st,v)=>tx(st,'readwrite',s=>s.put(v));
+const ldbDel=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
+const ldbGet=(st,k)=>tx(st,'readonly',s=>s.get(k));
+
+/* ---------- 노트북 서버 모드: 자료·결과·AI 연결을 노트북에서 함께 씀 ---------- */
+let SRV=null;
+const hasG=()=>SRV?SRV.hasGemini:!!S.geminiKey;
+const hasF=()=>SRV?SRV.hasFree:!!S.freeKey;
+async function api(p,o){
+  let r;try{r=await fetch(p,Object.assign({credentials:'same-origin',cache:'no-store'},o))}catch(e){if(e.name==='AbortError')throw e;throw new Error('노트북 MyReader 서버에 연결할 수 없어요. 노트북이 켜져 있고 서버 창이 열려 있는지, 같은 와이파이인지 확인해 주세요.')}
+  if(r.status===401){showLogin();throw new Error('접속 번호가 필요해요.')}
+  if(!r.ok&&r.status!==404){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(`노트북 서버 오류 ${r.status} ${m}`)}
+  return r;
+}
+const J=v=>({method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(v)});
+function uploadBlob(id,blob,title){return new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT','/api/blob/'+encodeURIComponent(id));
+  x.upload.onprogress=e=>{if(e.lengthComputable)status(`노트북으로 "${title}" 보내는 중… ${Math.round(e.loaded/e.total*100)}%`,true)};
+  x.onload=()=>x.status<300?ok():no(new Error('노트북 저장 실패 '+x.status));x.onerror=()=>no(new Error('노트북 서버에 연결할 수 없어요.'));x.send(blob)})}
+async function dbAll(st){if(!SRV)return ldbAll(st);return (await api(st==='outputs'?'/api/outputs-all':'/api/'+st)).json()}
+async function dbGet(st,k){if(!SRV)return ldbGet(st,k);const r=await api('/api/outputs?key='+encodeURIComponent(k));return r.status===404?undefined:r.json()}
+async function dbDel(st,k){if(!SRV)return ldbDel(st,k);await api(`/api/${st}/${encodeURIComponent(k)}`,{method:'DELETE'})}
+async function dbPut(st,v){
+  if(!SRV)return ldbPut(st,v);
+  if(st==='outputs')return api('/api/outputs',J(v));
+  if(st==='items'){
+    if(!v.blobUp&&(v.blob||v.data)){const b=v.blob||await b64ToBlob(v.data,v.mime);await uploadBlob(v.id,b,v.title);v.blobUp=true;v.size=b.size;v.blob=b;delete v.data}
+    const m=Object.assign({},v);delete m.blob;delete m.data;
+    return api('/api/items/'+encodeURIComponent(v.id),J(m));
+  }
+  return api(`/api/${st}/${encodeURIComponent(v.id)}`,J(v));
+}
+function showLogin(){
+  if($('#loginDlg'))return;
+  const d=document.createElement('dialog');d.id='loginDlg';
+  d.innerHTML=`<div class="dh"><h2>노트북 MyReader에 접속</h2></div><div class="db"><p class="note">노트북에서 열린 MyReader 서버 창(검은 창)에 나온 <b>6자리 접속 번호</b>를 넣어 주세요. 한 번 넣으면 이 기기는 1년 동안 기억해요.</p><label>접속 번호<input id="pinIn" inputmode="numeric" maxlength="6" autocomplete="off"></label><p class="note" id="pinMsg" style="color:var(--bad)"></p></div><div class="df"><button class="btn pri" id="pinGo">접속</button></div>`;
+  document.body.appendChild(d);d.addEventListener('cancel',e=>e.preventDefault());d.showModal();
+  const go=async()=>{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pin:$('#pinIn').value})});if(r.ok)location.reload();else $('#pinMsg').textContent='번호가 틀려요. 노트북 화면의 번호를 다시 확인해 주세요.'};
+  $('#pinGo').onclick=go;$('#pinIn').onkeydown=e=>{if(e.key==='Enter')go()};
+}
 
 /* ---------- 상태 ---------- */
 let items=[],projects=[],sel=new Set(),out=null,tab='summary',ctl=null,deck=null;
@@ -278,6 +315,8 @@ async function sse(resp,onData){
       if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(!d||d==='[DONE]')continue;
       let j;try{j=JSON.parse(d)}catch(e){continue}onData(j)}}
 }
+const GAPI='https://generativelanguage.googleapis.com';
+const gurl=(p,q='')=>SRV?`/proxy/gemini${p}${q?'?'+q:''}`:`${GAPI}${p}?${q?q+'&':''}key=${encodeURIComponent(S.geminiKey)}`;
 /* 서버가 붐빌 때 자동 재시도 */
 const BUSY=[429,500,502,503,504,529];
 const sleep=(ms,signal)=>new Promise((ok,no)=>{const t=setTimeout(ok,ms);signal&&signal.addEventListener('abort',()=>{clearTimeout(t);no(new DOMException('중지','AbortError'))})});
@@ -309,12 +348,12 @@ async function callClaude({system,turns,onText,signal}){
   if(err)throw new Error(err);return full;
 }
 async function callGemini({system,turns,onText,signal,tools,maxTokens}){
-  if(!S.geminiKey)throw new Error('설정에서 Gemini API 키를 넣어 주세요.');
+  if(!hasG())throw new Error('설정에서 Gemini API 키를 넣어 주세요.');
   if(!S.geminiModel||S.geminiModel==='auto')await pickGemini(signal);
   const body={contents:turns.map(t=>({role:t.role==='assistant'?'model':'user',parts:t.parts.map(toGemini)})),generationConfig:{maxOutputTokens:maxTokens||16000}};
   if(system)body.systemInstruction={parts:[{text:system}]};
   if(tools)body.tools=tools;
-  const go=(m=S.geminiModel)=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.replace(/^models\//,''))}:streamGenerateContent?alt=sse&key=${encodeURIComponent(S.geminiKey)}`,{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  const go=(m=S.geminiModel)=>fetch(gurl(`/v1beta/models/${encodeURIComponent(m.replace(/^models\//,''))}:streamGenerateContent`,'alt=sse'),{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   let r=await withRetry(()=>go(),signal,'Gemini',2);
   const isModelErr=async x=>x.status===404||x.status===400&&/model/i.test(await x.clone().text());
   if(await isModelErr(r)){
@@ -353,15 +392,16 @@ async function callGemini({system,turns,onText,signal,tools,maxTokens}){
 const ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?+m[1]:0};
 let gListCache=null;
 async function geminiList(signal){
-  if(gListCache&&gListCache.key===S.geminiKey)return gListCache.list.filter(i=>!(S.gBad||[]).includes(i));
+  const gk=SRV?'srv':S.geminiKey;
+  if(gListCache&&gListCache.key===gk)return gListCache.list.filter(i=>!(S.gBad||[]).includes(i));
   let ids=[];
-  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(S.geminiKey),{signal});
+  try{const r=await fetch(gurl('/v1beta/models','pageSize=200'),{signal});
     if(r.ok)ids=(await r.json()).models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}catch(e){if(e.name==='AbortError')throw e}
   const ok=i=>/^gemini-/.test(i)&&!/image|tts|live|audio|embed|robotics|computer/.test(i);
   // 정식 이름(gemini-3.6-flash 같은)을 코드명·별칭·미리보기보다 먼저 고름
   const rank=i=>(/^gemini-\d+(\.\d+)?-(flash|pro)(-lite)?(-\d+)?$/.test(i)?1000:0)+(/flash/.test(i)?300:0)+ver(i)*10-(/lite/.test(i)?50:0)-(/preview|exp/.test(i)?100:0)-(/latest/.test(i)?200:0);
   const bad=S.gBad||[];const list=ids.filter(i=>ok(i)&&!bad.includes(i)).sort((a,b)=>rank(b)-rank(a));
-  if(list.length)gListCache={key:S.geminiKey,list};
+  if(list.length)gListCache={key:gk,list};
   return list;
 }
 async function pickGemini(signal,suggested){
@@ -370,8 +410,9 @@ async function pickGemini(signal,suggested){
   S.geminiModel=pick;saveS();
 }
 const freeBase=()=>(S.freeUrl||'http://127.0.0.1:31415/v1').replace(/\/+$/,'');
-const freeHint=location.protocol==='file:'?'FreeLLMAPI에 연결하지 못했어요. 파일을 더블클릭해서 열면 FreeLLMAPI가 접속을 막아요. MyReader.html과 같은 폴더의 MyReader-start.bat를 실행해서 열어 주세요 (주소가 http://localhost:5173 으로 열려요).':'FreeLLMAPI에 연결하지 못했어요. FreeLLMAPI가 켜져 있는지(트레이 아이콘), 설정의 주소가 http://127.0.0.1:31415/v1 인지 확인해 주세요.';
+const freeHint=SRV?'노트북의 FreeLLMAPI에 연결하지 못했어요. 노트북에서 FreeLLMAPI가 켜져 있는지 확인해 주세요.':location.protocol==='file:'?'FreeLLMAPI에 연결하지 못했어요. 파일을 더블클릭해서 열면 FreeLLMAPI가 접속을 막아요. MyReader.html과 같은 폴더의 MyReader-start.bat를 실행해서 열어 주세요 (주소가 http://localhost:5173 으로 열려요).':'FreeLLMAPI에 연결하지 못했어요. FreeLLMAPI가 켜져 있는지(트레이 아이콘), 설정의 주소가 http://127.0.0.1:31415/v1 인지 확인해 주세요.';
 async function freeFetch(path,opt){
+  if(SRV){try{return await fetch('/proxy/free'+path,opt)}catch(e){if(e.name==='AbortError')throw e;throw new Error('노트북 서버에 연결할 수 없어요.')}}
   const cands=[...new Set([freeBase(),'http://127.0.0.1:31415/v1','http://localhost:3001/v1'])];
   for(const base of cands){
     try{const r=await fetch(base+path,opt);if(base!==freeBase()){S.freeUrl=base;saveS();status('FreeLLMAPI 주소를 '+base+' 로 찾아서 저장했어요.',true)}return r}
@@ -385,7 +426,7 @@ function toFree(p){
   throw new Error('무료 AI가 직접 읽을 수 없는 형식이에요.');
 }
 async function callFree({system,turns,onText,signal}){
-  if(!S.freeKey)throw new Error('설정에서 FreeLLMAPI 통합 키를 넣어 주세요.');
+  if(!hasF())throw new Error('설정에서 FreeLLMAPI 통합 키를 넣어 주세요.');
   const messages=[{role:'system',content:system}].concat(turns.map(t=>{const c=t.parts.map(toFree);return {role:t.role,content:c.every(x=>x.type==='text')?c.map(x=>x.text).join('\n'):c}}));
   const go=m=>withRetry(()=>freeFetch('/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+S.freeKey},body:JSON.stringify({model:m,messages,stream:true,max_tokens:8192})}),signal,'무료 AI',2);
   let r=await go(S.freeModel||'auto');
@@ -415,21 +456,20 @@ async function freeTranscribe(it,signal){
 }
 /* ---------- 큰 파일 처리 ---------- */
 const MB=1048576,INLINE_MAX=8*MB,FILE_MAX=2000*MB;
-const fsize=it=>it.blob?it.blob.size:(it.data?Math.floor(it.data.length*3/4):0);
+const fsize=it=>it.blob?it.blob.size:(it.size||(it.data?Math.floor(it.data.length*3/4):0));
 const human=n=>n>=1024*MB?(n/1024/MB).toFixed(1)+'GB':n>=MB?(n/MB).toFixed(1)+'MB':Math.max(1,Math.ceil(n/1024))+'KB';
 const b64ToBlob=(d,m)=>fetch(`data:${m};base64,${d}`).then(r=>r.blob());
-const getBlob=it=>it.blob?Promise.resolve(it.blob):b64ToBlob(it.data,it.mime);
+const getBlob=it=>it.blob?Promise.resolve(it.blob):it.data?b64ToBlob(it.data,it.mime):(SRV&&it.blobUp?(status(`노트북에서 "${it.title}" 받는 중…`,true),fetch('/api/blob/'+encodeURIComponent(it.id)).then(r=>{if(!r.ok)throw new Error('노트북에서 원본 파일을 받지 못했어요.');return r.blob()}).then(b=>(it.blob=new Blob([b],{type:it.mime})))):Promise.reject(new Error('원본 파일이 없어요.')));
 const getB64=async it=>it.data||await b64(it.blob);
 const abortErr=()=>new DOMException('중지','AbortError');
 async function uploadGemini(blob,mime,name,signal){
-  if(!S.geminiKey)throw new Error('큰 파일은 Gemini 파일 업로드로 보내요. 설정에서 Gemini 키를 넣어 주세요.');
-  const key=encodeURIComponent(S.geminiKey);
+  if(!hasG())throw new Error('큰 파일은 Gemini 파일 업로드로 보내요. 설정에서 Gemini 키를 넣어 주세요.');
   status(`Gemini에 "${name}" 올리는 중… 0%`,true);
-  const st=await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${key}`,{method:'POST',signal,headers:{'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start','X-Goog-Upload-Header-Content-Length':String(blob.size),'X-Goog-Upload-Header-Content-Type':mime,'Content-Type':'application/json'},body:JSON.stringify({file:{display_name:name.slice(0,100)}})});
+  const st=await fetch(gurl('/upload/v1beta/files'),{method:'POST',signal,headers:{'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start','X-Goog-Upload-Header-Content-Length':String(blob.size),'X-Goog-Upload-Header-Content-Type':mime,'Content-Type':'application/json'},body:JSON.stringify({file:{display_name:name.slice(0,100)}})});
   if(!st.ok)throw new Error(`Gemini 업로드 시작 실패: HTTP ${st.status} ${(await st.text()).slice(0,200)}`);
   const url=st.headers.get('x-goog-upload-url');
   if(!url)throw new Error('브라우저가 Gemini 업로드 주소를 받지 못했어요.');
-  const res=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST',url);
+  const res=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST',SRV?'/proxy/gupload?u='+encodeURIComponent(url):url);
     x.setRequestHeader('X-Goog-Upload-Offset','0');x.setRequestHeader('X-Goog-Upload-Command','upload, finalize');
     x.upload.onprogress=e=>{if(e.lengthComputable)status(`Gemini에 "${name}" 올리는 중… ${Math.round(e.loaded/e.total*100)}% (${human(e.loaded)} / ${human(e.total)})`,true)};
     x.onload=()=>x.status<300?ok(JSON.parse(x.responseText)):no(new Error(`업로드 실패: HTTP ${x.status} ${x.responseText.slice(0,200)}`));
@@ -438,13 +478,14 @@ async function uploadGemini(blob,mime,name,signal){
   let f=res.file;
   while(f.state==='PROCESSING'){status(`Gemini가 "${name}" 처리 중… (긴 영상은 몇 분 걸려요)`,true);
     await sleep(4000,signal);
-    f=await (await fetch(`https://generativelanguage.googleapis.com/v1beta/${f.name}?key=${key}`,{signal})).json()}
+    f=await (await fetch(gurl(`/v1beta/${f.name}`),{signal})).json()}
   if(f.state==='FAILED')throw new Error('Gemini가 이 파일을 처리하지 못했어요. 형식을 확인해 주세요.');
   return f;
 }
 async function ensureGeminiFile(it,signal){
-  const tag=(S.geminiKey||'').slice(-6);
+  const tag=SRV?'srv':(S.geminiKey||'').slice(-6);
   if(it.gfile&&it.gfile.tag===tag&&Date.now()-it.gfile.at<46*3600e3)return it.gfile;
+  if(SRV&&it.blobUp){status(`노트북이 "${it.title}"을(를) Gemini로 올리는 중… (큰 파일은 몇 분 걸려요)`,true);const f=await (await api('/api/gemini-file/'+encodeURIComponent(it.id),{method:'POST',signal})).json();it.gfile={uri:f.uri,name:f.name,at:Date.now(),tag};await dbPut('items',it);return it.gfile}
   const f=await uploadGemini(await getBlob(it),it.mime,it.title,signal);
   it.gfile={uri:f.uri,name:f.name,at:Date.now(),tag};await dbPut('items',it);return it.gfile;
 }
@@ -503,10 +544,10 @@ async function ensurePages(it,signal){
 }
 async function ocrPages(it,doc,need,signal){
   const eng=S.ocrEngine||'auto';
-  if(eng==='gemini'&&!S.geminiKey)throw new Error('글자 인식 방식이 "Gemini만"인데 Gemini 키가 없어요. 설정에서 키를 넣거나 방식을 바꿔 주세요.');
+  if(eng==='gemini'&&!hasG())throw new Error('글자 인식 방식이 "Gemini만"인데 Gemini 키가 없어요. 설정에서 키를 넣거나 방식을 바꿔 주세요.');
   const total=need.length;let done=0;
   const prog=how=>status(`"${it.title}" 글자 인식 중 (${how})… ${done}/${total}쪽 — 사진 PDF라 시간이 걸려요. 멈춰도 이어서 할 수 있어요.`,true);
-  if(eng!=='local'&&S.geminiKey){
+  if(eng!=='local'&&hasG()){
     const per=Math.max(1,Math.min(8,Math.floor(14*MB/Math.max(1,fsize(it)/it.numPages))));
     let src=null;
     for(const g of chunkRuns(need,per)){
@@ -562,8 +603,8 @@ async function claudeSrc(it){
 }
 async function ensureTranscript(it,signal){
   if(it.transcript)return it.transcript;
-  if(!S.geminiKey&&it.kind==='audio'&&S.freeKey){it.transcript=await freeTranscribe(it,signal);await dbPut('items',it);return it.transcript}
-  if(!S.geminiKey)throw new Error(`${KIND[it.kind]}을 이 AI로 분석하려면 먼저 Gemini가 받아써야 해요. 설정에서 Gemini 키(무료 등급 있음)를 넣거나 AI를 Gemini로 바꿔 주세요.`);
+  if(!hasG()&&it.kind==='audio'&&hasF()){it.transcript=await freeTranscribe(it,signal);await dbPut('items',it);return it.transcript}
+  if(!hasG())throw new Error(`${KIND[it.kind]}을 이 AI로 분석하려면 먼저 Gemini가 받아써야 해요. 설정에서 Gemini 키(무료 등급 있음)를 넣거나 AI를 Gemini로 바꿔 주세요.`);
   const src=await geminiSrc(it,signal);
   status(`Gemini가 "${it.title}" 받아쓰는 중…`,true);
   const t=await callGemini({signal,maxTokens:32000,turns:[{role:'user',parts:[src,{text:P.transcript(it.kind)}]}]});
@@ -732,7 +773,7 @@ function overview(){
   <div class="ovg">${l.map(it=>`<button class="ovc" data-act="pick" data-id="${esc(it.id)}"><span class="kd">${KIND[it.kind]}</span><b>${esc(it.title)}</b><small>${[S.curProj==='all'?esc(projName(pidOf(it))):'',fsize(it)?human(fsize(it)):''].filter(Boolean).join(' · ')}</small>${st(it)?`<span class="dn">${st(it)}</span>`:''}</button>`).join('')}</div></div>`;
 }
 function welcome(){
-  const keys=S.geminiKey||S.freeKey;
+  const keys=hasG()||hasF();
   return `<div class="empty"><h2>NCS 교재를 무료 AI로 공부하기</h2><p>사진으로 찍은 교재 PDF도 글자를 인식해서 읽고, 유튜브 실습 영상의 장면을 교재의 수행 순서와 연결해요.</p>
   <ol class="steps"><li>${keys?'키가 저장돼 있어요.':(HOSTED?'설정에서 Gemini 키(aistudio.google.com 무료 등급)를 넣으세요.':'설정에서 Gemini 키(무료 등급)와 FreeLLMAPI 키를 넣으세요. 하나만 있어도 돼요.')} <button class="link" data-act="openSet">설정 열기</button></li><li><b>+ 자료 추가</b>로 교재 PDF와 실습 유튜브 주소를 넣으세요. 사진 PDF는 목록의 <b>글자인식</b>을 먼저 눌러 두면 빨라요.</li><li>교재와 영상을 함께 체크하고 <b>NCS 정리</b>나 <b>실습 영상 연동</b> 탭을 누르세요. 책이 두꺼우면 위쪽 <b>쪽 범위</b>에 단원 쪽을 넣으세요.</li></ol></div>`;
 }
@@ -892,16 +933,40 @@ async function refresh(){
 }
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const fname=()=>(selItems().map(i=>i.title).join('_')||'MyReader').replace(/[^\w가-힣 .-]+/g,' ').trim().slice(0,60);
+const sv=(id,v)=>{const e=$(id);if(e)e.value=v??''};
+const gv=(id,d='')=>{const e=$(id);return e?e.value.trim():d};
 function openSet(){
-  $('#sGeminiKey').value=S.geminiKey;$('#sOcr').value=S.ocrEngine||'auto';$('#sGeminiModel').value=S.geminiModel;$('#sLang').value=S.lang;$('#sDetail').value=S.detail;$('#sFreeUrl').value=S.freeUrl;$('#sFreeKey').value=S.freeKey;$('#sFreeModel').value=S.freeModel;$('#setDlg').showModal();
+  sv('#sOcr',S.ocrEngine||'auto');sv('#sGeminiModel',S.geminiModel);sv('#sLang',S.lang);sv('#sDetail',S.detail);sv('#sFreeModel',S.freeModel);
+  if(SRV){
+    sv('#sGeminiKey','');sv('#sFreeKey','');sv('#sFreeUrl',SRV.freeUrl);
+    const gk=$('#sGeminiKey'),fk=$('#sFreeKey');if(gk)gk.placeholder=SRV.hasGemini?'노트북에 저장돼 있어요 (바꿀 때만 입력)':'AIza...';if(fk)fk.placeholder=SRV.hasFree?'노트북에 저장돼 있어요 (바꿀 때만 입력)':'freellmapi-...';
+    $('#keyNote').textContent='키는 노트북(서버)에만 저장되고, 폰·탭에는 보내지 않아요. 여기서 바꾸면 모든 기기에 적용돼요.';
+    renderSrvBox();
+  }else{sv('#sGeminiKey',S.geminiKey);sv('#sFreeKey',S.freeKey);sv('#sFreeUrl',S.freeUrl)}
+  $('#setDlg').showModal();
+}
+function renderSrvBox(){
+  const b=$('#srvBox');if(!b||!SRV)return;b.hidden=false;
+  const u=SRV.lan&&SRV.lan[0];
+  b.innerHTML=`<div style="border:1px solid var(--li);border-radius:12px;padding:12px 14px;display:grid;gap:8px;background:color-mix(in srgb,var(--ok) 8%,var(--pa))"><b>노트북 서버 연결됨 — 자료가 모든 기기에서 같아요</b>
+  ${SRV.local?`<span class="note">폰·탭(같은 와이파이)에서 아래 주소를 열고 접속 번호를 넣으세요.</span>
+  ${(SRV.lan||[]).map(x=>`<code style="font-size:16px">${esc(x)}</code>`).join('')||'<span class="note" style="color:var(--bad)">와이파이에 연결돼 있지 않아요.</span>'}
+  <span>접속 번호: <b style="font-size:20px;letter-spacing:.1em">${esc(SRV.pin||'')}</b> <button class="link" data-act="newPin">번호 바꾸기</button></span>
+  <div id="qrBox" style="background:#fff;justify-self:start;padding:6px;border-radius:8px"></div>`:`<span class="note">이 기기는 노트북의 자료와 AI 연결을 함께 쓰고 있어요.</span>`}</div>`;
+  if(SRV.local&&u)loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js').then(()=>{const q=qrcode(0,'M');q.addData(u);q.make();const qb=$('#qrBox');if(qb)qb.innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});
+}
+async function pushSrvKeys(){
+  const body={geminiKey:gv('#sGeminiKey'),freeKey:gv('#sFreeKey'),freeUrl:gv('#sFreeUrl')};
+  const j=await (await api('/api/config',J(body))).json();Object.assign(SRV,j);gListCache=null;
 }
 async function loadModels(p){
-  const key=$({claude:'#sClaudeKey',gemini:'#sGeminiKey',free:'#sFreeKey'}[p]).value.trim();
-  if(!key){alert('먼저 키를 넣어 주세요.');return}
+  const key=gv({claude:'#sClaudeKey',gemini:'#sGeminiKey',free:'#sFreeKey'}[p]);
+  if(SRV){try{if(key)await pushSrvKeys()}catch(e){alert(e.message);return}if(!(p==='gemini'?SRV.hasGemini:SRV.hasFree)){alert('먼저 키를 넣어 주세요.');return}}
+  else if(!key){alert('먼저 키를 넣어 주세요.');return}
   try{let ids;
     if(p==='claude'){const r=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});if(!r.ok)throw new Error('HTTP '+r.status);ids=(await r.json()).data.map(m=>m.id)}
-    else if(p==='free'){const base=($('#sFreeUrl').value.trim()||'http://127.0.0.1:31415/v1').replace(/\/+$/,'');let r;S.freeUrl=base;r=await freeFetch('/models',{headers:{authorization:'Bearer '+key}});$('#sFreeUrl').value=S.freeUrl;if(!r.ok)throw new Error('HTTP '+r.status);ids=['auto','auto:smart','auto:fast'].concat((await r.json()).data.map(m=>m.id))}
-    else{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));if(!r.ok)throw new Error('HTTP '+r.status);ids=(await r.json()).models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}
+    else if(p==='free'){let r;if(!SRV){S.freeUrl=(gv('#sFreeUrl')||'http://127.0.0.1:31415/v1').replace(/\/+$/,'')}r=await freeFetch('/models',{headers:{authorization:'Bearer '+key}});if(!SRV)sv('#sFreeUrl',S.freeUrl);if(!r.ok)throw new Error('HTTP '+r.status);ids=['auto','auto:smart','auto:fast'].concat((await r.json()).data.map(m=>m.id))}
+    else{const r=await fetch(SRV?gurl('/v1beta/models','pageSize=200'):`${GAPI}/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`);if(!r.ok)throw new Error('HTTP '+r.status);ids=(await r.json()).models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}
     $({claude:'#cModels',gemini:'#gModels',free:'#fModels'}[p]).innerHTML=ids.map(i=>`<option value="${esc(i)}">`).join('');
     const inp=$({claude:'#sClaudeModel',gemini:'#sGeminiModel',free:'#sFreeModel'}[p]);
     if(!ids.includes(inp.value)&&ids.length){inp.value=p==='gemini'?(ids.find(i=>/flash/.test(i)&&!/lite|image|tts|live/.test(i))||ids[0]):ids[0]}
@@ -935,13 +1000,15 @@ document.addEventListener('click',async e=>{
     case 'openAdd':$('#addDlg').showModal();break;
     case 'openSet':openSet();break;
     case 'closeDlg':actEl.closest('dialog').close();break;
-    case 'saveSet':{const gk=$('#sGeminiKey').value.trim(),ck='',fk=$('#sFreeKey').value.trim();const warn=[];
+    case 'saveSet':{const gk=gv('#sGeminiKey'),ck='',fk=gv('#sFreeKey');const warn=[];
       if(gk&&!/^AIza/.test(gk))warn.push(gk.startsWith('freellmapi')?'Gemini 칸에 FreeLLMAPI 키가 들어 있어요. 무료 칸으로 옮겨 주세요.':'Gemini 키는 보통 AIza로 시작해요.');
       if(ck&&!/^sk-ant-/.test(ck))warn.push(ck.startsWith('freellmapi')?'Claude 칸에 FreeLLMAPI 키가 들어 있어요. 무료 칸으로 옮겨 주세요.':'Claude 키는 보통 sk-ant-로 시작해요.');
       if(fk&&!/^freellmapi/.test(fk))warn.push('FreeLLMAPI 키는 보통 freellmapi-로 시작해요.');
       if(warn.length&&!confirm('키를 확인해 주세요:\n- '+warn.join('\n- ')+'\n\n그래도 저장할까요?'))break}
-      Object.assign(S,{ocrSet:true,ocrEngine:$('#sOcr').value,geminiKey:$('#sGeminiKey').value.trim(),geminiModel:$('#sGeminiModel').value.trim()||'auto',gManual:(v=>v==='auto'?false:(v!==S.geminiModel?true:!!S.gManual))($('#sGeminiModel').value.trim()||'auto'),lang:$('#sLang').value,detail:$('#sDetail').value,freeUrl:$('#sFreeUrl').value.trim()||'http://127.0.0.1:31415/v1',freeKey:$('#sFreeKey').value.trim(),freeModel:$('#sFreeModel').value.trim()||'auto'});saveS();$('#setDlg').close();status('설정을 저장했어요.');renderView();break;
+      if(SRV){try{await pushSrvKeys()}catch(err){alert(err.message);break}}
+      Object.assign(S,{ocrSet:true,ocrEngine:gv('#sOcr','auto'),geminiKey:SRV?'':gk,geminiModel:gv('#sGeminiModel')||'auto',gManual:(v=>v==='auto'?false:(v!==S.geminiModel?true:!!S.gManual))(gv('#sGeminiModel')||'auto'),lang:gv('#sLang','한국어'),detail:gv('#sDetail','보통'),freeUrl:SRV?S.freeUrl:(gv('#sFreeUrl')||'http://127.0.0.1:31415/v1'),freeKey:SRV?'':fk,freeModel:gv('#sFreeModel')||'auto'});saveS();$('#setDlg').close();status('설정을 저장했어요.');renderView();break;
     case 'loadModels':loadModels(actEl.dataset.p);break;
+    case 'newPin':if(confirm('접속 번호를 새로 만들까요? 다른 기기들은 새 번호로 다시 접속해야 해요.')){const j=await (await api('/api/config',J({newPin:true}))).json();Object.assign(SRV,j);renderSrvBox()}break;
     case 'doAdd':doAdd();break;
     case 'stop':if(ctl)ctl.abort();break;
     case 'selAll':{const v=visItems();sel=sel.size===v.length?new Set():new Set(v.map(i=>i.id));refresh()}break;
@@ -1015,11 +1082,25 @@ $('#restore').addEventListener('change',async e=>{const f=e.target.files[0];if(!
   if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();const b=document.createElement('button');b.className='link';b.textContent='앱으로 설치';b.onclick=()=>{e.prompt();b.remove()};$('.sf').prepend(b)});
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  if(!HOSTED&&/^https?:$/.test(location.protocol)){try{const r=await fetch('/api/ping',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.server)SRV=j}}catch(e){}}
+  if(SRV){
+    $('.brand small').textContent=(SRV.local?'노트북 서버':'노트북에 연결됨')+' · NCS · 12.08-11';
+    if(!SRV.authed){showLogin();return}
+    PN.free='무료 AI';
+  }
   try{items=(await dbAll('items')).sort((a,b)=>b.createdAt-a.createdAt);projects=(await dbAll('projects')).sort((a,b)=>a.createdAt-b.createdAt)}catch(e){status('브라우저 저장소를 쓸 수 없어요. 자료가 저장되지 않아요.')}
+  if(SRV&&SRV.local&&!items.length){let li=[];try{li=await ldbAll('items')}catch(e){}
+    if(li.length&&confirm(`이 브라우저에 저장돼 있던 자료 ${li.length}개를 노트북 서버로 옮길까요?\n옮기면 폰·탭에서도 같은 자료가 보여요. (원래 자료는 지우지 않아요)`)){
+      try{ctl=new AbortController();for(const p of await ldbAll('projects'))await dbPut('projects',p);
+        let n=0;for(const it of li){n++;status(`자료 옮기는 중… ${n}/${li.length}`,true);await dbPut('items',it)}
+        for(const o of await ldbAll('outputs'))await dbPut('outputs',o);
+        items=(await dbAll('items')).sort((a,b)=>b.createdAt-a.createdAt);projects=(await dbAll('projects')).sort((a,b)=>a.createdAt-b.createdAt);status(`자료 ${li.length}개를 노트북 서버로 옮겼어요.`)}
+      catch(e){status('옮기는 중 오류: '+e.message)}finally{ctl=null;$('#stopBtn').hidden=true;$('#dot').className=''}}}
   if(!projects.some(p=>p.id==='default')){const p={id:'default',name:'기본 프로젝트',createdAt:0};projects.unshift(p);try{await dbPut('projects',p)}catch(e){}}
   if(!S.curProj||(S.curProj!=='all'&&!projects.some(p=>p.id===S.curProj)))S.curProj='all';
   await refresh();
-  if(!S.claudeKey&&!S.geminiKey&&!S.freeKey)status('시작하려면 설정에서 API 키를 넣어 주세요.');
+  if(SRV)document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||ctl)return;try{items=(await dbAll('items')).sort((a,b)=>b.createdAt-a.createdAt);projects=(await dbAll('projects')).sort((a,b)=>a.createdAt-b.createdAt);const v=new Set(items.map(i=>i.id));sel=new Set([...sel].filter(id=>v.has(id)));await refresh()}catch(e){}});
+  if(!hasG()&&!hasF())status('시작하려면 설정에서 API 키를 넣어 주세요.');
 })();
 }
 </script>
