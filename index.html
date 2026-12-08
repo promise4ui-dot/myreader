@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;max-height:none;gap:10px;padding:14px 14px 10px}#list{max-height:220px}.drop{display:none}.proj{grid-template-columns:minmax(0,1fr) auto;align-items:center}.proj .pl{display:none}.proj .pb{grid-column:1/-1}}
 </style>
 <aside class="side">
-  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-16</small></div>
+  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-17</small></div>
   <div class="proj"><span class="pl">프로젝트</span><select id="projSel" aria-label="프로젝트 선택"></select><div class="pb"><button class="link" data-act="projNew">+ 새 프로젝트</button><button class="link" data-act="projRen">이름 바꾸기</button><button class="link" data-act="projDel">삭제</button></div></div>
   <button class="btn" data-act="openAdd">+ 자료 추가</button>
   <div class="drop" id="drop">파일을 여기로 끌어다 놓기<br><small>PDF · 이미지 · 음성 · 영상 · 텍스트</small></div>
@@ -237,7 +237,8 @@ const PN={gemini:'Gemini',free:'무료 AI'};
 const S={claudeKey:'',geminiKey:'',claudeModel:'claude-sonnet-5-5',geminiModel:'auto',provider:'free',lang:'한국어',detail:'보통',freeUrl:'http://127.0.0.1:31415/v1',freeKey:'',freeModel:'auto',crossA:'free',crossB:'gemini',ocrEngine:'auto'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('mr_settings')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('mr_settings',JSON.stringify(S))}catch(e){}};
-const HOSTED=location.protocol==='https:'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+// GitHub에 올린 폰 앱만 '혼자 쓰는' 모드. 노트북 서버가 보낸 화면(와이파이·인터넷 주소)은 항상 노트북 모드
+const HOSTED=/\.github\.io$/i.test(location.hostname);
 const MOBILE=/Android|iPhone|iPad/i.test(navigator.userAgent);
 if(HOSTED){delete PN.free;if(S.provider==='free')S.provider='gemini';S.crossA='gemini';S.crossB='gemini'}
 if(MOBILE&&!S.ocrSet)S.ocrEngine='gemini';
@@ -1260,7 +1261,7 @@ $('#restore').addEventListener('change',async e=>{const f=e.target.files[0];if(!
   if(SRV&&SRV.topic){S.pairTopic=SRV.topic;saveS()}
   if(SRV&&SRV.authed&&SRV.pairUrl&&/[?&]pairback=1/.test(location.search)){location.href=SRV.pairUrl+'&lan='+encodeURIComponent(location.origin);return}
   if(SRV){
-    $('.brand small').textContent=(SRV.local?'노트북 서버':SRV.remote?'밖에서 노트북에 연결됨':'노트북에 연결됨')+' · NCS · 12.08-16';
+    $('.brand small').textContent=(SRV.local?'노트북 서버':SRV.remote?'밖에서 노트북에 연결됨':'노트북에 연결됨')+' · NCS · 12.08-17';
     if(!SRV.authed){showLogin();return}
     PN.free='무료 AI';
   }
