@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;max-height:none;gap:10px;padding:14px 14px 10px}#list{max-height:220px}.drop{display:none}.proj{grid-template-columns:minmax(0,1fr) auto;align-items:center}.proj .pl{display:none}.proj .pb{grid-column:1/-1}}
 </style>
 <aside class="side">
-  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-13</small></div>
+  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-14</small></div>
   <div class="proj"><span class="pl">프로젝트</span><select id="projSel" aria-label="프로젝트 선택"></select><div class="pb"><button class="link" data-act="projNew">+ 새 프로젝트</button><button class="link" data-act="projRen">이름 바꾸기</button><button class="link" data-act="projDel">삭제</button></div></div>
   <button class="btn" data-act="openAdd">+ 자료 추가</button>
   <div class="drop" id="drop">파일을 여기로 끌어다 놓기<br><small>PDF · 이미지 · 음성 · 영상 · 텍스트</small></div>
@@ -321,17 +321,20 @@ async function laptopBar(force){
   let m=null;try{m=await laptopAddr(S.pairTopic)}catch(e){bar.innerHTML=`<span>인터넷 연결을 확인해 주세요.</span>${btn('findLaptop','다시 찾기')}`;return}
   if(!m||!m.lan||!m.lan.length||Date.now()-m.at>25*60*1000){
     bar.innerHTML=`<span>노트북 서버가 꺼져 있어요${m?` (마지막 확인 ${new Date(m.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})})`:''}. 노트북에서 MyReader-server를 켜 주세요.</span>${btn('findLaptop','다시 찾기')}`;return}
-  S.laptopUrl=m.lan[0];saveS();
+  const target=(m.pub||m.lan[0])+'/?pair='+encodeURIComponent(S.pairTopic);
+  S.laptopUrl=m.pub||m.lan[0];saveS();
   let tried=0;try{tried=+sessionStorage.getItem('mrTried')||0}catch(e){}
-  if(!force&&Date.now()-tried<90000){bar.innerHTML=`<span>노트북에 연결하지 못했어요. 폰이 노트북과 같은 와이파이인지 확인해 주세요.</span>${btn('findLaptop','다시 연결')}${btn('stayHere','이 폰만 쓰기')}`;return}
-  bar.innerHTML=`<span>노트북(${esc(m.host||'')})에 연결해요…</span>${btn('stayHere','이 폰만 쓰기')}`;
-  setTimeout(()=>{if(stayHere)return;try{sessionStorage.setItem('mrTried',Date.now())}catch(e){}location.href=m.lan[0]+'/'},1200);
+  if(!force&&Date.now()-tried<90000){bar.innerHTML=`<span>노트북에 연결하지 못했어요. ${m.pub?'노트북이 인터넷에 연결돼 있는지':'폰이 노트북과 같은 와이파이인지'} 확인해 주세요.</span>${btn('findLaptop','다시 연결')}${btn('stayHere','이 폰만 쓰기')}`;return}
+  bar.innerHTML=`<span>노트북(${esc(m.host||'')})에 연결해요${m.pub?'':' (같은 와이파이에서만)'}…</span>${btn('stayHere','이 폰만 쓰기')}`;
+  setTimeout(()=>{if(stayHere)return;try{sessionStorage.setItem('mrTried',Date.now())}catch(e){}location.href=target},1200);
 }
 /* 노트북 화면(폰에서 연 와이파이 주소)이 끊기면: 노트북의 새 주소를 찾아 자동으로 옮김 */
 async function relocate(){
   if(!SRV||SRV.local||Date.now()-relocating<20000)return;relocating=Date.now();
   const t=S.pairTopic;if(!t)return;
-  try{const m=await laptopAddr(t);if(m&&m.lan&&m.lan.length&&Date.now()-m.at<25*60*1000&&!m.lan.includes(location.origin)){status('노트북 주소가 바뀌었어요. 새 주소로 옮겨요…',true);setTimeout(()=>location.href=m.lan[0]+'/',800)}}catch(e){}
+  try{const m=await laptopAddr(t);if(!m||Date.now()-m.at>25*60*1000)return;
+    const to=location.protocol==='https:'?(m.pub||''):((m.lan||[])[0]||m.pub||'');
+    if(to&&to!==location.origin&&!(m.lan||[]).includes(location.origin)){status('노트북 주소가 바뀌었어요. 새 주소로 옮겨요…',true);setTimeout(()=>location.href=to+'/?pair='+encodeURIComponent(t),800)}}catch(e){}
 }
 function showLogin(){
   if($('#loginDlg'))return;
@@ -1083,6 +1086,7 @@ const fname=()=>(selItems().map(i=>i.title).join('_')||'MyReader').replace(/[^\w
 const sv=(id,v)=>{const e=$(id);if(e)e.value=v??''};
 const gv=(id,d='')=>{const e=$(id);return e?e.value.trim():d};
 function openSet(){
+  if(SRV&&SRV.local)api('/api/config').then(r=>r.json()).then(j=>{Object.assign(SRV,j);renderSrvBox()}).catch(()=>{});
   sv('#sOcr',S.ocrEngine||'auto');sv('#sGeminiModel',S.geminiModel);sv('#sLang',S.lang);sv('#sDetail',S.detail);sv('#sFreeModel',S.freeModel);
   if(SRV){
     sv('#sGeminiKey','');sv('#sFreeKey','');sv('#sFreeUrl',SRV.freeUrl);
@@ -1098,8 +1102,10 @@ function renderSrvBox(){
   <span class="note">폰 카메라로 아래 QR을 찍으면 MyReader 앱이 열리고 이 노트북에 자동으로 연결돼요. 처음 한 번만 하면 돼요.<br>그 뒤로는 폰에서 MyReader 앱(또는 promise4ui-dot.github.io/myreader)만 열면, 와이파이가 바뀌어 주소가 달라져도 알아서 찾아와요.</span>
   <div id="qrBox" style="background:#fff;padding:6px;border-radius:8px;width:max-content"></div>
   <span class="note">지금 주소: ${(SRV.lan||[]).map(x=>`<code>${esc(x)}</code>`).join(' ')||'<span style="color:var(--bad)">와이파이에 연결돼 있지 않아요.</span>'}</span>
-  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="usePin" ${SRV.usePin?'checked':''}> 접속 번호 쓰기 <span class="note">(학교·카페처럼 여러 사람이 쓰는 와이파이에서 켜세요)</span></label>
-  ${SRV.usePin?`<span>접속 번호: <b style="font-size:20px;letter-spacing:.1em">${esc(SRV.pin||'')}</b> <button class="link" data-act="newPin">번호 바꾸기</button></span>`:''}`
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="remoteOn" ${SRV.remoteOn!==false?'checked':''}> 밖에서도 접속 허용</label>
+  <span class="note">${SRV.remoteOn===false?'꺼져 있어요. 같은 와이파이에서만 쓸 수 있어요.':SRV.pub?`켜져 있어요: <code>${esc(SRV.pub)}</code><br>QR로 짝지은 폰은 번호 없이 들어오고, 다른 기기는 아래 접속 번호를 물어요.`:'준비 중이에요… (처음엔 1~2분 걸려요)'}</span>
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="usePin" ${SRV.usePin?'checked':''}> 같은 와이파이에서도 접속 번호 묻기 <span class="note">(학교·카페처럼 여러 사람이 쓰는 와이파이에서 켜세요)</span></label>
+  ${SRV.usePin||SRV.remoteOn!==false?`<span>접속 번호: <b style="font-size:20px;letter-spacing:.1em">${esc(SRV.pin||'')}</b> <button class="link" data-act="newPin">번호 바꾸기</button></span>`:''}`
   :`<b>노트북에 연결돼 있어요</b><span class="note">자료와 만든 결과는 모두 노트북에 저장되고, 노트북·폰·탭이 같이 써요.</span>`;
   if(SRV.local&&SRV.pairUrl)loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js').then(()=>{const q=qrcode(0,'M');q.addData(SRV.pairUrl);q.make();const qb=$('#qrBox');if(qb)qb.innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});
 }
@@ -1164,6 +1170,7 @@ document.addEventListener('click',async e=>{
     case 'menu':if(it){menuOpen=menuOpen===it.id?null:it.id;renderList()}break;
     case 'link':{const p=it||items.find(i=>i.id===actEl.dataset.id);if(p)linkVideos(p)}break;
     case 'unlink':{const p=items.find(i=>i.id===actEl.dataset.id);if(p){p.vids=(p.vids||[]).filter(v=>v!==actEl.dataset.vid);await dbPut('items',p);refresh()}}break;
+    case 'remoteOn':{const j=await (await api('/api/config',J({remote:actEl.checked}))).json();Object.assign(SRV,j);renderSrvBox();if(actEl.checked)setTimeout(async()=>{try{Object.assign(SRV,await (await api('/api/config')).json());renderSrvBox()}catch(e){}},15000)}break;
     case 'usePin':{const j=await (await api('/api/config',J({usePin:actEl.checked}))).json();Object.assign(SRV,j);renderSrvBox()}break;
     case 'findLaptop':laptopBar(true);break;
     case 'stayHere':stayHere=true;{const b=$('#lapBar');if(b)b.remove()}laptopBar();break;
@@ -1239,8 +1246,10 @@ $('#restore').addEventListener('change',async e=>{const f=e.target.files[0];if(!
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!HOSTED&&/^https?:$/.test(location.protocol)){try{const r=await fetch('/api/ping',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.server)SRV=j}}catch(e){}}
   if(SRV&&SRV.topic){S.pairTopic=SRV.topic;saveS()}
+  if(SRV&&SRV.remote&&SRV.authed&&SRV.sameHome&&SRV.lan&&SRV.lan.length){let tr=0;try{tr=+sessionStorage.getItem('mrLanTry')||0}catch(e){}
+    if(Date.now()-tr>120000){try{sessionStorage.setItem('mrLanTry',Date.now())}catch(e){}status('집 와이파이네요. 더 빠른 와이파이 주소로 옮겨요…',true);location.href=SRV.lan[0]+'/?pair='+encodeURIComponent(S.pairTopic||'');return}}
   if(SRV){
-    $('.brand small').textContent=(SRV.local?'노트북 서버':'노트북에 연결됨')+' · NCS · 12.08-13';
+    $('.brand small').textContent=(SRV.local?'노트북 서버':SRV.remote?'밖에서 노트북에 연결됨':'노트북에 연결됨')+' · NCS · 12.08-14';
     if(!SRV.authed){showLogin();return}
     PN.free='무료 AI';
   }
