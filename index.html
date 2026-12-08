@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;max-height:none;gap:10px;padding:14px 14px 10px}#list{max-height:220px}.drop{display:none}.proj{grid-template-columns:minmax(0,1fr) auto;align-items:center}.proj .pl{display:none}.proj .pb{grid-column:1/-1}}
 </style>
 <aside class="side">
-  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-14</small></div>
+  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-15</small></div>
   <div class="proj"><span class="pl">프로젝트</span><select id="projSel" aria-label="프로젝트 선택"></select><div class="pb"><button class="link" data-act="projNew">+ 새 프로젝트</button><button class="link" data-act="projRen">이름 바꾸기</button><button class="link" data-act="projDel">삭제</button></div></div>
   <button class="btn" data-act="openAdd">+ 자료 추가</button>
   <div class="drop" id="drop">파일을 여기로 끌어다 놓기<br><small>PDF · 이미지 · 음성 · 영상 · 텍스트</small></div>
@@ -314,7 +314,18 @@ async function laptopBar(force){
   let bar=$('#lapBar');if(!bar){bar=document.createElement('div');bar.id='lapBar';document.body.prepend(bar)}
   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#1a7f5a;color:#fff;font-size:15px';
   const btn=(a,t)=>`<button class="link" style="color:#fff;font-weight:700;text-decoration:underline" data-act="${a}">${t}</button>`;
-  if(!S.pairTopic&&!S.laptopUrl){bar.innerHTML=`<span>노트북 자료를 쓰려면 노트북 MyReader <b>설정</b>에 나오는 QR 코드를 폰 카메라로 찍으세요.</span>`;return}
+  if(!S.pairTopic){
+    // 짝짓기 전: 같은 집 인터넷이면 노트북을 자동으로 찾아 한 번에 짝지음
+    bar.innerHTML='<span>집 노트북 찾는 중…</span>';
+    let m=null;try{const ip=(await (await fetch('https://api.ipify.org?format=json',{cache:'no-store'})).json()).ip;
+      const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('myreader-home:'+ip)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
+      m=await laptopAddr('mrh-'+h)}catch(e){}
+    let tried=0;try{tried=+sessionStorage.getItem('mrTried')||0}catch(e){}
+    if(m&&m.lan&&m.lan.length&&Date.now()-m.at<25*60*1000&&(force||Date.now()-tried>90000)){
+      bar.innerHTML=`<span>집 노트북(${esc(m.host||'')})을 찾았어요. 연결해요…</span>`;
+      try{sessionStorage.setItem('mrTried',Date.now())}catch(e){}
+      setTimeout(()=>location.href=m.lan[0]+'/?pairback=1',800);return}
+    bar.innerHTML=`<span>${m&&m.lan?'노트북에 연결하지 못했어요.':'노트북을 아직 못 찾았어요.'} <b>집 와이파이</b>에서 이 앱을 열면 자동으로 연결돼요. (또는 노트북 MyReader 설정의 QR을 폰 카메라로 찍으세요)</span>${btn('findLaptop','다시 찾기')}`;return}
   if(stayHere&&!force){bar.innerHTML=`<span>이 폰만으로 쓰는 중</span>${btn('findLaptop','노트북에 연결')}`;return}
   if(!S.pairTopic){bar.innerHTML=`<span>노트북으로 이동해요…</span>`;location.href=S.laptopUrl+'/';return}
   bar.innerHTML='<span>노트북 찾는 중…</span>';
@@ -1239,17 +1250,19 @@ $('#restore').addEventListener('change',async e=>{const f=e.target.files[0];if(!
 
 /* ---------- 시작 ---------- */
 (async()=>{
-  {const h=location.hash.match(/pair=([\w-]{6,80})/);if(h){S.pairTopic=h[1];saveS();history.replaceState(null,'',location.pathname+location.search)}}
+  {const h=location.hash.match(/pair=([\w-]{6,80})/);if(h){S.pairTopic=h[1];saveS();const l=location.hash.match(/lan=([^&]+)/);history.replaceState(null,'',location.pathname+location.search);
+    if(l&&HOSTED){const to=decodeURIComponent(l[1]);if(/^http:\/\/[\d.]+:\d+$/.test(to)){S.laptopUrl=to;saveS();document.body.insertAdjacentHTML('afterbegin','<div style="padding:10px 14px;background:#1a7f5a;color:#fff">노트북과 짝지었어요. 이제 밖에서도 이 앱만 열면 돼요. 노트북으로 이동해요…</div>');try{sessionStorage.setItem('mrTried',Date.now())}catch(e){}setTimeout(()=>location.href=to+'/',1200);return}}}}
   if(HOSTED){const fb=$('#prov [data-p=free]');if(fb)fb.remove();$('#prov').style.display='none';const fs=$('#setDlg fieldset');if(fs)fs.innerHTML='<legend style="padding:0 6px;font-weight:700">무료 · FreeLLMAPI</legend><p class="note">웹 주소로 연 MyReader에서는 PC의 FreeLLMAPI에 연결할 수 없어요. 무료 AI는 PC에서 MyReader-start.bat으로 열어서 쓰고, 여기서는 Gemini 무료 등급을 쓰세요.</p>'}
   if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();const b=document.createElement('button');b.className='link';b.textContent='앱으로 설치';b.onclick=()=>{e.prompt();b.remove()};$('.sf').prepend(b)});
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!HOSTED&&/^https?:$/.test(location.protocol)){try{const r=await fetch('/api/ping',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.server)SRV=j}}catch(e){}}
   if(SRV&&SRV.topic){S.pairTopic=SRV.topic;saveS()}
+  if(SRV&&SRV.authed&&SRV.pairUrl&&/[?&]pairback=1/.test(location.search)){location.href=SRV.pairUrl+'&lan='+encodeURIComponent(location.origin);return}
   if(SRV&&SRV.remote&&SRV.authed&&SRV.sameHome&&SRV.lan&&SRV.lan.length){let tr=0;try{tr=+sessionStorage.getItem('mrLanTry')||0}catch(e){}
     if(Date.now()-tr>120000){try{sessionStorage.setItem('mrLanTry',Date.now())}catch(e){}status('집 와이파이네요. 더 빠른 와이파이 주소로 옮겨요…',true);location.href=SRV.lan[0]+'/?pair='+encodeURIComponent(S.pairTopic||'');return}}
   if(SRV){
-    $('.brand small').textContent=(SRV.local?'노트북 서버':SRV.remote?'밖에서 노트북에 연결됨':'노트북에 연결됨')+' · NCS · 12.08-14';
+    $('.brand small').textContent=(SRV.local?'노트북 서버':SRV.remote?'밖에서 노트북에 연결됨':'노트북에 연결됨')+' · NCS · 12.08-15';
     if(!SRV.authed){showLogin();return}
     PN.free='무료 AI';
   }
