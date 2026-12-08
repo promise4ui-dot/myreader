@@ -54,7 +54,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;max-height:none;gap:10px;padding:14px 14px 10px}#list{max-height:220px}.drop{display:none}.proj{grid-template-columns:minmax(0,1fr) auto;align-items:center}.proj .pl{display:none}.proj .pb{grid-column:1/-1}}
 </style>
 <aside class="side">
-  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-11</small></div>
+  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-12</small></div>
   <div class="proj"><span class="pl">프로젝트</span><select id="projSel" aria-label="프로젝트 선택"></select><div class="pb"><button class="link" data-act="projNew">+ 새 프로젝트</button><button class="link" data-act="projRen">이름 바꾸기</button><button class="link" data-act="projDel">삭제</button></div></div>
   <button class="btn" data-act="openAdd">+ 자료 추가</button>
   <div class="drop" id="drop">파일을 여기로 끌어다 놓기<br><small>PDF · 이미지 · 음성 · 영상 · 텍스트</small></div>
@@ -265,6 +265,39 @@ async function dbPut(st,v){
     return api('/api/items/'+encodeURIComponent(v.id),J(m));
   }
   return api(`/api/${st}/${encodeURIComponent(v.id)}`,J(v));
+}
+/* 옛 주소(localhost:5173·파일)로 열었을 때: 이 브라우저에 남은 자료를 노트북 서버로 옮기기 */
+const LAPTOP_PORTS=[5180,5173,5181];
+async function findLaptop(){for(const pt of LAPTOP_PORTS){if(location.port==String(pt)&&location.hostname==='localhost')continue;for(const h of ['localhost','127.0.0.1']){const b=`http://${h}:${pt}`;try{const ac=new AbortController();setTimeout(()=>ac.abort(),1500);const r=await fetch(b+'/api/ping',{cache:'no-store',signal:ac.signal});if(r.ok){const j=await r.json();if(j&&j.server)return b}}catch(e){}}}return null}
+async function pushToLaptop(B,li){
+  const put=async(p,body,json=true)=>{let r;try{r=await fetch(B+p,{method:'PUT',headers:json?{'content-type':'application/json'}:{},body:json?JSON.stringify(body):body})}catch(e){throw new Error('노트북 서버에 연결할 수 없어요.')}if(!r.ok)throw new Error('노트북 서버 오류 '+r.status)};
+  for(const p of await ldbAll('projects'))await put('/api/projects/'+encodeURIComponent(p.id),p);
+  let n=0;for(const it of li){n++;status(`노트북 서버로 옮기는 중… ${n}/${li.length} "${it.title}"`,true);
+    const m=Object.assign({},it);delete m.blob;delete m.data;
+    if(it.blob||it.data){const b=it.blob||await b64ToBlob(it.data,it.mime);await put('/api/blob/'+encodeURIComponent(it.id),b,false);m.blobUp=true;m.size=b.size}
+    await put('/api/items/'+encodeURIComponent(it.id),m)}
+  for(const o of await ldbAll('outputs'))await put('/api/outputs',o);
+}
+async function offerLaptopMove(){
+  if(SRV||HOSTED)return;let li=[];try{li=await ldbAll('items')}catch(e){}if(!li.length)return;
+  const B=await findLaptop();if(!B)return;
+  let done=[];try{done=JSON.parse(localStorage.getItem('mrMoved:'+B)||'[]')}catch(e){}
+  const todo=li.filter(it=>!done.includes(it.id));
+  if(!todo.length){if(confirm('이 자료들은 이미 노트북 서버로 옮겼어요. 노트북 서버 화면으로 갈까요?'))location.href=B+'/';return}
+  if(!confirm(`노트북 서버가 켜져 있어요.\n이 화면(옛 주소)에 있는 자료 ${todo.length}개(PDF·영상·정리 결과)를 노트북 서버로 옮길까요?\n옮기면 폰·탭에서 모두 그대로 불러올 수 있어요. (여기 자료는 지우지 않아요)`))return;
+  try{await pushToLaptop(B,todo);localStorage.setItem('mrMoved:'+B,JSON.stringify(done.concat(todo.map(i=>i.id))));status(`자료 ${todo.length}개를 노트북 서버로 옮겼어요.`);
+    if(confirm(`자료 ${todo.length}개를 노트북 서버로 옮겼어요.\n이제 노트북 서버 화면(${B})으로 갈까요? 앞으로는 그 주소를 쓰세요.`))location.href=B+'/'}
+  catch(e){status('옮기는 중 오류: '+e.message)}
+}
+/* 폰에 설치한 웹 앱: 노트북 서버로 바로 가기 */
+function laptopBar(){
+  const bar=document.createElement('div');bar.id='lapBar';
+  bar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--acc,#1a7f5a);color:#fff;font-size:14px';
+  const draw=()=>{const u=S.laptopUrl;bar.innerHTML=u?`<b>노트북 자료 쓰기</b><button class="link" style="color:#fff;font-weight:700;text-decoration:underline" data-l="go">노트북에 연결 (${esc(u.replace(/^http:\/\//,''))})</button><button class="link" style="color:#fff;opacity:.8" data-l="set">주소 바꾸기</button>`:`<span>노트북 서버의 자료를 쓰려면</span><button class="link" style="color:#fff;font-weight:700;text-decoration:underline" data-l="set">노트북 주소 넣기</button>`};
+  bar.onclick=e=>{const a=e.target.closest('[data-l]');if(!a)return;
+    if(a.dataset.l==='set'){let v=prompt('노트북 서버 창에 나온 "폰·탭" 주소를 넣으세요.\n예: 192.168.3.141:5180',S.laptopUrl||'');if(v==null)return;v=v.trim();if(!v){delete S.laptopUrl;saveS();draw();return}if(!/^https?:\/\//.test(v))v='http://'+v;S.laptopUrl=v.replace(/\/+$/,'');saveS();draw()}
+    else location.href=S.laptopUrl+'/'};
+  draw();document.body.prepend(bar);
 }
 function showLogin(){
   if($('#loginDlg'))return;
@@ -1084,7 +1117,7 @@ $('#restore').addEventListener('change',async e=>{const f=e.target.files[0];if(!
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!HOSTED&&/^https?:$/.test(location.protocol)){try{const r=await fetch('/api/ping',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.server)SRV=j}}catch(e){}}
   if(SRV){
-    $('.brand small').textContent=(SRV.local?'노트북 서버':'노트북에 연결됨')+' · NCS · 12.08-11';
+    $('.brand small').textContent=(SRV.local?'노트북 서버':'노트북에 연결됨')+' · NCS · 12.08-12';
     if(!SRV.authed){showLogin();return}
     PN.free='무료 AI';
   }
@@ -1101,6 +1134,8 @@ $('#restore').addEventListener('change',async e=>{const f=e.target.files[0];if(!
   await refresh();
   if(SRV)document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||ctl)return;try{items=(await dbAll('items')).sort((a,b)=>b.createdAt-a.createdAt);projects=(await dbAll('projects')).sort((a,b)=>a.createdAt-b.createdAt);const v=new Set(items.map(i=>i.id));sel=new Set([...sel].filter(id=>v.has(id)));await refresh()}catch(e){}});
   if(!hasG()&&!hasF())status('시작하려면 설정에서 API 키를 넣어 주세요.');
+  if(HOSTED)laptopBar();
+  offerLaptopMove();
 })();
 }
 </script>
