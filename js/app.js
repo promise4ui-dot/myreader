@@ -41,8 +41,18 @@ const saveOut=o=>o&&o.key?dbPut('outputs',o):null;
 function status(msg,busy){$('#status').textContent=msg||'';$('#stopBtn').hidden=!busy;$('#dot').className=busy?'dot':''}
 function md(t){let h;try{h=DOMPurify.sanitize(marked.parse(t||''))}catch(e){h='<pre>'+esc(t)+'</pre>'}return linkTs(h)}
 function linkTs(h){
-  let vl;try{vl=vids()}catch(e){vl=[]}if(!vl.length)return h;
-  return h.replace(/\[(?:영상\s*(\d+)\s*[,·]?\s*)?((?:\d{1,2}:)?\d{1,2}:\d{2})(?:\s*[~\-–]\s*(?:\d{1,2}:)?\d{1,2}:\d{2})?\]/g,(m0,n,ts)=>{
+  let itemsList;try{itemsList=selItems()}catch(e){itemsList=[]}
+  let vl=itemsList.filter(i=>i.kind==='youtube'||i.kind==='video');
+  let hasPdf=itemsList.some(i=>i.kind==='pdf');
+  if(!vl.length&&!hasPdf)return h;
+  return h.replace(/\[(?:영상\s*(\d+)\s*[,·]?\s*)?((?:\d{1,2}:)?\d{1,2}:\d{2})(?:\s*[~\-–]\s*(?:\d{1,2}:)?\d{1,2}:\d{2})?\]|\[p\.(\d+)\]/g,(m0,n,ts,pg)=>{
+    // Handle [p.XX] PDF page references
+    if(pg){
+      const pn=+pg;
+      if(hasPdf)return `<a class="ts" href="#" data-act="pg" data-page="${pn}" target="_blank" rel="noopener" title="PDF 페이지 ${pn}">p.${pn}</a>`;
+      return `p.${pn}`;
+    }
+    // Handle [영상N mm:ss] video references
     const k=n?+n:(vl.length===1?1:0);const it=vl[k-1];if(!it)return m0;
     const sec=ts.split(':').reduce((a,x)=>a*60+(+x),0);
     if(it.kind!=='youtube')return `<b class="ts-l">${esc(m0)}</b>`;
@@ -559,7 +569,7 @@ function rCards(){
   if(deck.pos>=deck.order.length){v.innerHTML=head+empty('다 외웠어요!',`카드 ${c.cards.length}장을 모두 넘겼어요.`,'<button class="btn" data-act="cardRestart">처음부터</button>');return}
   const cd=c.cards[deck.order[deck.pos]];
   v.innerHTML=head+`<p style="color:var(--mu)">남은 카드 ${deck.order.length-deck.pos}장 · 아는 카드 ${deck.known}장 · 카드를 누르면 뒤집혀요</p>
-  <div class="card ${deck.back?'back':''}" data-act="flip" tabindex="0"><div><small>${deck.back?'답':'질문'}</small>${esc(deck.back?cd.back:cd.front)}</div></div>
+  <div class="card ${deck.back?'back':''}" data-act="flip" tabindex="0"><div><small>${deck.back?'답':'질문'}</small>${linkTs(esc(deck.back?cd.back:cd.front))}</div></div>
   <div class="bar" style="margin-top:16px"><button class="btn" data-act="cardNo">모르겠어요 (다시 보기)</button><button class="btn pri" data-act="cardYes">알아요</button></div>`;
 }
 async function rMind(){
@@ -732,6 +742,7 @@ document.addEventListener('click',async e=>{
     case 'stop':if(ctl)ctl.abort();break;
     case 'selAll':{const v=visItems();sel=sel.size===v.length?new Set():new Set(v.map(i=>i.id));refresh()}break;
     case 'pick':sel=new Set([actEl.dataset.id]);deck=null;refresh();break;
+    case 'pg':const pg=+actEl.dataset.page;if(pg)window.open(`#page=${pg}`,'_blank');break;
     case 'projNew':{const n=prompt('새 프로젝트 이름\n예: 자동차정비 NCS, 이륜차 필기, 전기·전자 실습');if(!n||!n.trim())break;
       const p={id:uid(),name:n.trim().slice(0,40),createdAt:Date.now()};await dbPut('projects',p);projects.push(p);S.curProj=p.id;saveS();sel=new Set();refresh();status(`"${p.name}" 프로젝트를 만들었어요. 이제 추가하는 자료는 여기에 들어가요.`)}break;
     case 'projRen':{if(!S.curProj||S.curProj==='all'){status('이름을 바꿀 프로젝트를 먼저 골라 주세요.');break}const p=projects.find(x=>x.id===S.curProj);const n=p&&prompt('프로젝트 이름',p.name);if(n&&n.trim()){p.name=n.trim().slice(0,40);await dbPut('projects',p);refresh()}}break;
