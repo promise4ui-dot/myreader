@@ -1,22 +1,33 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyReader</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"></head>
-<body style="font-family:system-ui,sans-serif;padding:24px;color:#333"><p id="m">MyReader 불러오는 중…</p>
+<body style="font-family:system-ui,sans-serif;padding:24px;color:#333;max-width:420px;margin:0 auto"><p id="m">MyReader 불러오는 중…</p>
+<form id="f" hidden style="display:grid;gap:12px"><h2 style="margin:0">MyReader</h2><label>초대 번호 6자리<br><input id="pin" inputmode="numeric" maxlength="7" autocomplete="off" style="font-size:28px;letter-spacing:.2em;width:100%;box-sizing:border-box;padding:10px;margin-top:6px;border:2px solid #ccc;border-radius:10px"></label><button style="font-size:18px;padding:12px;border-radius:10px;border:0;background:#111;color:#fff">들어가기</button><p id="e" style="color:#c00;margin:0"></p><p style="color:#777;font-size:14px;margin:0">번호는 MyReader 주인에게 받으세요. 처음 한 번만 넣으면 그다음부터는 바로 열려요.</p></form>
 <script>
 // 앱 본체는 주인의 구글 드라이브(MyReader 앱 파일)에서 받아요. 앱을 고치면 드라이브 파일만 바꾸면 돼요.
-(async()=>{
-  const S='https://script.google.com/macros/s/AKfycbzkGU5SfwqOYX6YQxBMD7RiaT25CzcNsCpAMVVllI2zNIdB4srBBoZyzaObxOHhnfNtng/exec';
-  const D='https://www.googleapis.com/drive/v3/files';let h='';
+const S='https://script.google.com/macros/s/AKfycbzkGU5SfwqOYX6YQxBMD7RiaT25CzcNsCpAMVVllI2zNIdB4srBBoZyzaObxOHhnfNtng/exec';
+const D='https://www.googleapis.com/drive/v3/files';
+const st=()=>{try{return JSON.parse(localStorage.getItem('mr_settings')||'{}')}catch(e){return {}}};
+function keep(k){const s=st();s.shareKey=k;localStorage.setItem('mr_settings',JSON.stringify(s))}
+async function boot(j){
+  let h='';
   try{
-    const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||(JSON.parse(localStorage.getItem('mr_settings')||'{}').shareKey)||'';
-    if(!k)throw new Error('nokey');
-    const j=await (await fetch(S+'?k='+encodeURIComponent(k))).json();if(!j.t)throw new Error(j.error||'no token');
     const A={headers:{authorization:'Bearer '+j.t}};
     const l=await (await fetch(D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id)',A)).json();
     h=await (await fetch(D+'/'+l.files[0].id+'?alt=media',A)).text();
     if(!/^<!DOCTYPE html>/i.test(h))throw new Error('bad app');
     try{localStorage.setItem('mr_app',h)}catch(e){}
-  }catch(e){if(e.message==='nokey'){document.getElementById('m').textContent='주인에게 받은 링크(끝에 #k=… 가 붙은 주소)로 한 번 열어 주세요. 그 다음부터는 그냥 열면 돼요.';return}h=localStorage.getItem('mr_app')||''}
+  }catch(e){h=localStorage.getItem('mr_app')||''}
   if(!h){document.getElementById('m').textContent='MyReader를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
   document.open();document.write(h);document.close();
+}
+(async()=>{
+  const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||st().shareKey||'';
+  if(k){try{const j=await (await fetch(S+'?k='+encodeURIComponent(k))).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}}
+  document.getElementById('m').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
+  f.onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='확인 중…';
+    try{const j=await (await fetch(S+'?pin='+encodeURIComponent(document.getElementById('pin').value.replace(/\D/g,'')))).json();
+      if(j.t&&j.k){keep(j.k);f.hidden=true;document.getElementById('m').hidden=false;return boot(j)}
+      e.textContent=j.error==='locked'?`잘못 넣은 횟수가 많아 ${j.wait}분 뒤에 다시 넣을 수 있어요.`:'번호가 맞지 않아요. 다시 확인해 주세요.'}
+    catch(x){e.textContent='인터넷 연결을 확인해 주세요.'}};
 })();
 </script></body></html>
