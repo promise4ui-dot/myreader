@@ -1,90 +1,22 @@
 <!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#12161d">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="mobile-web-app-capable" content="yes">
-<title>MyReader NCS — 무료 AI 교재 리더</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-<div class="app">
-
-	<aside class="side">
-	  <div class="brand"><b>My<span>Reader</span></b><small>NCS 교재 · 무료 AI · 12.08-10</small></div>
-	  <div class="proj"><span class="pl">프로젝트</span><select id="projSel" aria-label="프로젝트 선택"></select><div class="pb"><button class="link" data-act="projNew">+ 새 프로젝트</button><button class="link" data-act="projRen">이름 바꾸기</button><button class="link" data-act="projDel">삭제</button></div></div>
-	  <button class="btn" data-act="openAdd">+ 자료 추가</button>
-	  <div class="drop" id="drop">파일을 여기로 끌어다 놓기<br><small>PDF · 이미지 · 음성 · 영상 · 텍스트</small></div>
-	  <div class="lh"><span id="selInfo">자료 0개</span><button class="link" data-act="selAll">전체 선택</button></div>
-	  <ul id="list"></ul>
-	  <div class="sf"><button class="link" data-act="ocrAll">선택한 PDF 글자 인식</button><button class="link" data-act="backup">백업 저장</button><label class="link">백업 불러오기<input type="file" id="restore" accept=".json" hidden></label><button class="link" data-act="openSet">설정</button></div>
-	</aside>
-
-	<main>
-	  <header class="top">
-	    <div class="ttl"><h1 id="selTitle">자료를 선택하세요</h1><p id="selSub">왼쪽 목록에서 하나 또는 여러 개를 체크하면 함께 분석해요.</p><div id="ranges" class="ranges"></div></div>
-	    <div class="seg" id="prov" role="group" aria-label="AI 선택"><button data-p="gemini">Gemini</button><button data-p="free" title="FreeLLMAPI 무료 모델">무료</button></div>
-	  </header>
-	  <nav class="tabs" id="tabs">
-	    <button data-t="summary" class="on">핵심 요약</button><button data-t="ncs">NCS 정리</button><button data-t="lab">실습 영상 연동</button><button data-t="chat">자료와 대화</button><button data-t="quiz">퀴즈</button><button data-t="cards">플래시카드</button><button data-t="mind">마인드맵</button><button data-t="cross">교차검증</button>
-	  </nav>
-	  <div class="stb"><span id="dot"></span><span id="status"></span><button id="stopBtn" class="link" data-act="stop" hidden>중지</button></div>
-
-	  <section class="view" id="v-summary"></section>
-	  <section class="view" id="v-ncs" hidden></section>
-	  <section class="view" id="v-lab" hidden></section>
-	  <section class="view" id="v-chat" hidden></section>
-	  <section class="view" id="v-quiz" hidden></section>
-	  <section class="view" id="v-cards" hidden></section>
-	  <section class="view" id="v-mind" hidden></section>
-	  <section class="view" id="v-cross" hidden></section>
-	</main>
-</div>
-
-	<dialog id="setDlg">
-	  <div class="dh"><h2>설정 · API 키</h2><button class="link" data-act="closeDlg">닫기</button></div>
-	  <div class="db">
-	    <p class="note">모두 무료로 쓸 수 있는 연결이에요. 키는 이 브라우저 안에만 저장돼요.</p>
-	    <label>Gemini API 키 (aistudio.google.com, 무료 등급)<input id="sGeminiKey" type="password" autocomplete="off" placeholder="AIza..."></label>
-	    <label>Gemini 모델<div class="row"><input id="sGeminiModel" list="gModels"><button class="btn" data-act="loadModels" data-p="gemini">목록 불러오기</button></div></label>
-	    <datalist id="gModels"></datalist>
-	    <fieldset style="border:1px solid var(--li);border-radius:12px;padding:12px 14px;display:grid;gap:12px"><legend style="padding:0 6px;font-weight:700">무료 · FreeLLMAPI</legend>
-	    <label>주소<input id="sFreeUrl" placeholder="http://127.0.0.1:31415/v1"></label>
-	    <label>통합 API 키 (대시보드 Keys 페이지 맨 위)<input id="sFreeKey" type="password" autocomplete="off" placeholder="freellmapi-..."></label>
-	    <label>모델<div class="row"><input id="sFreeModel" list="fModels"><button class="btn" data-act="loadModels" data-p="free">목록 불러오기</button></div></label>
-	    <datalist id="fModels"><option value="auto"><option value="auto:smart"><option value="auto:fast"></datalist>
-	    <p class="note">FreeLLMAPI는 여러 회사의 무료 사용량을 모아 쓰는 프로그램이에요. 내 PC에서 먼저 실행돼 있어야 해요. PDF는 글자만 뽑아 보내고, 음성은 FreeLLMAPI의 받아쓰기(25MB까지)를 써요. 유튜브와 영상은 Gemini 키(무료 등급 있음)가 필요해요.</p></fieldset>
-	    <div class="row">
-	      <label>답변 언어<select id="sLang"><option>한국어</option><option>English</option><option>日本語</option><option>原文と同じ言語</option></select></label>
-	      <label>요약 분량<select id="sDetail"><option>짧게</option><option>보통</option><option>자세히</option></select></label>
-	    </div>
-	    <label>사진 PDF 글자 인식(OCR) 방식<select id="sOcr"><option value="auto">자동: Gemini로 인식, 막히면 내 PC로</option><option value="gemini">Gemini만 (정확, 무료 한도 있음)</option><option value="local">내 PC만 (Tesseract, 한도 없음·느림)</option></select></label>
-	    <p class="note">사진으로 찍은 PDF는 처음 한 번 글자 인식을 하고 결과를 저장해 둬요. 그다음부터는 Gemini든 무료 AI든 저장된 글자로 바로 읽어요. 중간에 멈춰도 다음에 이어서 해요.</p>
-	    <p class="note">유튜브 실습 영상은 Gemini가 직접 봐요. 무료 AI를 고르면 Gemini가 먼저 장면 기록(받아쓰기 + 화면 설명)을 만들고 무료 AI가 그걸로 정리해요.</p>
-	  </div>
-	  <div class="df"><button class="btn pri" data-act="saveSet">저장</button></div>
-	</dialog>
-
-	<dialog id="addDlg">
-	  <div class="dh"><h2>자료 추가</h2><button class="link" data-act="closeDlg">닫기</button></div>
-	  <div class="db">
-	    <div class="at" id="addTabs"><button data-a="file" class="on">파일</button><button data-a="yt">유튜브</button><button data-a="web">웹 글</button><button data-a="text">텍스트 붙여넣기</button></div>
-	    <div data-p="file"><label class="camBtn btn pri" style="display:flex;align-items:center;justify-content:center;color:var(--pa)">카메라로 교재 찍어서 넣기<input type="file" id="camIn" accept="image/*" capture="environment" multiple hidden></label><label>PDF · 이미지 · 음성(mp3, wav, m4a) · 영상(mp4) · txt/md 파일 (파일당 최대 2GB)<input type="file" id="fileIn" multiple accept=".pdf,image/*,audio/*,video/*,.txt,.md,.csv,.srt,.vtt,.json"></label></div>
-	    <div data-p="yt" hidden><label>유튜브 주소<input id="ytIn" placeholder="https://www.youtube.com/watch?v=..."></label><p class="note">공개 영상만 돼요. Gemini 키가 필요해요.</p></div>
-	    <div data-p="web" hidden><label>웹 글 주소<input id="webIn" placeholder="https://..."></label><p class="note">Gemini가 페이지를 읽어 본문을 저장해요. 로그인이 필요한 페이지는 본문을 복사해서 '텍스트 붙여넣기'로 넣어 주세요.</p></div>
-	    <div data-p="text" hidden><label>제목<input id="txTitle"></label><label>내용<textarea id="txBody" rows="8"></textarea></label></div>
-	  </div>
-	  <div class="df"><button class="btn pri" data-act="doAdd">추가</button></div>
-	</dialog>
-
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
-<script src="js/app.js"></script>
-</body>
-</html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyReader</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"></head>
+<body style="font-family:system-ui,sans-serif;padding:24px;color:#333"><p id="m">MyReader 불러오는 중…</p>
+<script>
+// 앱 본체는 주인의 구글 드라이브(MyReader 앱 파일)에서 받아요. 앱을 고치면 드라이브 파일만 바꾸면 돼요.
+(async()=>{
+  const S='https://script.google.com/macros/s/AKfycbzkGU5SfwqOYX6YQxBMD7RiaT25CzcNsCpAMVVllI2zNIdB4srBBoZyzaObxOHhnfNtng/exec';
+  const D='https://www.googleapis.com/drive/v3/files';let h='';
+  try{
+    const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||(JSON.parse(localStorage.getItem('mr_settings')||'{}').shareKey)||'';
+    if(!k)throw new Error('nokey');
+    const j=await (await fetch(S+'?k='+encodeURIComponent(k))).json();if(!j.t)throw new Error(j.error||'no token');
+    const A={headers:{authorization:'Bearer '+j.t}};
+    const l=await (await fetch(D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id)',A)).json();
+    h=await (await fetch(D+'/'+l.files[0].id+'?alt=media',A)).text();
+    if(!/^<!DOCTYPE html>/i.test(h))throw new Error('bad app');
+    try{localStorage.setItem('mr_app',h)}catch(e){}
+  }catch(e){if(e.message==='nokey'){document.getElementById('m').textContent='주인에게 받은 링크(끝에 #k=… 가 붙은 주소)로 한 번 열어 주세요. 그 다음부터는 그냥 열면 돼요.';return}h=localStorage.getItem('mr_app')||''}
+  if(!h){document.getElementById('m').textContent='MyReader를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
+  document.open();document.write(h);document.close();
+})();
+</script></body></html>
