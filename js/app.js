@@ -688,7 +688,8 @@ async function refresh(){
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const fname=()=>(selItems().map(i=>i.title).join('_')||'MyReader').replace(/[^\w가-힣 .-]+/g,' ').trim().slice(0,60);
 function openSet(){
-  $('#sGeminiKey').value=S.geminiKey;$('#sOcr').value=S.ocrEngine||'auto';$('#sGeminiModel').value=S.geminiModel;$('#sLang').value=S.lang;$('#sDetail').value=S.detail;$('#sFreeUrl').value=S.freeUrl;$('#sFreeKey').value=S.freeKey;$('#sFreeModel').value=S.freeModel;$('#setDlg').showModal();
+  $('#sGeminiKey').value=S.geminiKey;$('#sOcr').value=S.ocrEngine||'auto';$('#sGeminiModel').value=S.geminiModel;$('#sLang').value=S.lang;$('#sDetail').value=S.detail;$('#sFreeUrl').value=S.freeUrl;$('#sFreeKey').value=S.freeKey;$('#sFreeModel').value=S.freeModel;
+  const dlg=$('#setDlg');if(dlg.showModal)dlg.showModal();else dlg.style.display='block';
 }
 async function loadModels(p){
   const key=$({claude:'#sClaudeKey',gemini:'#sGeminiKey',free:'#sFreeKey'}[p]).value.trim();
@@ -729,7 +730,7 @@ document.addEventListener('click',async e=>{
   switch(act){
     case 'openAdd':$('#addDlg').showModal();break;
     case 'openSet':openSet();break;
-    case 'closeDlg':actEl.closest('dialog').close();break;
+    case 'closeDlg':{const d=actEl.closest('dialog');d.close();if(d.style.display==='block')d.style.display='none';}break;
     case 'saveSet':{const gk=$('#sGeminiKey').value.trim(),ck='',fk=$('#sFreeKey').value.trim();const warn=[];
       if(gk&&!/^AIza/.test(gk))warn.push(gk.startsWith('freellmapi')?'Gemini 칸에 FreeLLMAPI 키가 들어 있어요. 무료 칸으로 옮겨 주세요.':'Gemini 키는 보통 AIza로 시작해요.');
       if(ck&&!/^sk-ant-/.test(ck))warn.push(ck.startsWith('freellmapi')?'Claude 칸에 FreeLLMAPI 키가 들어 있어요. 무료 칸으로 옮겨 주세요.':'Claude 키는 보통 sk-ant-로 시작해요.');
