@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "headers": [
     {
-      "source": "/(index.html|sw.js)",
+      "source": "/(index.html|admin.html|sw.js)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]

@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>MyReader 관리자 콘솔</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#0b0f17;--pa:#131a26;--pa2:#1a2333;--li:#273247;--ink:#eef2f8;--mu:#8f9db3;
+  --hl:#ffd60a;--gm:#3b82f6;--fr:#10b981;--warn:#f59e0b;--bad:#ef4444;--pur:#a855f7;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;font-size:14.5px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* 로그인 화면 */
+#gate{min-height:100vh;display:grid;place-items:center;padding:24px}
+.gcard{width:min(430px,100%);background:var(--pa);border:1px solid var(--li);border-radius:18px;padding:28px 24px;box-shadow:0 24px 70px rgba(0,0,0,.55);display:grid;gap:14px}
+.gbrand{font-size:24px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.gbrand span{background:var(--hl);color:#111;font-size:12px;padding:2px 8px;border-radius:99px;font-weight:800}
+.gcard p{margin:0;color:var(--mu);font-size:13.5px}
+.gcard label{display:grid;gap:6px;font-size:13.5px;color:#cbd5e1;font-weight:600}
+.gcard input{width:100%;padding:12px 14px;border:1.5px solid var(--li);border-radius:11px;background:#0a0e15;color:#fff;font-size:17px;letter-spacing:.08em;outline:none}
+.gcard input:focus{border-color:var(--hl)}
+.btn{border:1px solid var(--li);background:var(--pa2);color:var(--ink);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:#536687;background:#212c40}
+.btn.pri{background:var(--hl);color:#111;border-color:var(--hl);font-weight:800}
+.btn.pri:hover{filter:brightness(1.06)}
+.btn.bad{border-color:#5a2630;color:#fca5a5;background:#261318}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:8px}
+.err{color:#fca5a5;font-size:13px;min-height:1.2em;margin:0}
+
+/* 대시보드 레이아웃 */
+#dash{max-width:1360px;margin:0 auto;padding:18px clamp(14px,3vw,28px) 60px;display:grid;gap:18px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--pa);border:1px solid var(--li);border-radius:16px;padding:14px 18px}
+.tb-l{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tb-l h1{margin:0;font-size:20px;display:flex;align-items:center;gap:8px}
+.tb-l .tag{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--hl);color:#111}
+.tb-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:var(--pa2);border:1px solid var(--li);font-size:12.5px;color:var(--mu)}
+.live-pill.on{border-color:#10b98166;color:#6ee7b7}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mu)}
+.live-pill.on .dot{background:var(--fr);box-shadow:0 0 8px var(--fr);animation:p 1.4s infinite alternate}
+@keyframes p{to{opacity:.35}}
+
+/* KPI 그리드 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.kpi{background:var(--pa);border:1px solid var(--li);border-radius:15px;padding:16px 18px;display:grid;gap:4px}
+.kpi .kl{font-size:12.5px;color:var(--mu);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.kpi .kv{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.kpi .ks{font-size:12.5px;color:var(--mu)}
+.kpi.ok .kv{color:#34d399}.kpi.gm .kv{color:#60a5fa}.kpi.hl .kv{color:var(--hl)}.kpi.warn .kv{color:#fbbf24}
+
+/* 패널 */
+.sec{background:var(--pa);border:1px solid var(--li);border-radius:16px;padding:16px 18px;display:grid;gap:12px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sh h2{margin:0;font-size:16.5px;display:flex;align-items:center;gap:8px}
+.seg{display:inline-flex;background:#0a0e15;border:1px solid var(--li);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--mu);padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--hl);color:#111}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:920px){.two{grid-template-columns:1fr}}
+
+/* 테이블 */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--li);text-align:left;vertical-align:middle}
+th{color:var(--mu);font-weight:700;font-size:12.5px;white-space:nowrap;background:#0f1520}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#ffffff06}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.b-on{background:#10b98124;color:#34d399;border:1px solid #10b98155}
+.b-off{background:#64748b22;color:#94a3b8;border:1px solid #47556955}
+.b-gm{background:#3b82f624;color:#93c5fd;border:1px solid #3b82f655}
+.b-fr{background:#10b98124;color:#6ee7b7;border:1px solid #10b98155}
+.b-fb{background:#f59e0b24;color:#fcd34d;border:1px solid #f59e0b55}
+.b-err{background:#ef444424;color:#fca5a5;border:1px solid #ef444455}
+.b-ver{background:#a855f724;color:#d8b4fe;border:1px solid #a855f755}
+.code-btn{background:var(--pa2);border:1px solid var(--li);border-radius:7px;padding:2px 7px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.code-btn:hover{border-color:var(--hl);color:var(--hl)}
+
+/* 차트 바 */
+.ratio{height:14px;border-radius:99px;overflow:hidden;display:flex;background:#0a0e15;border:1px solid var(--li)}
+.ratio .rg{background:var(--gm);transition:width .3s}.ratio .rf{background:var(--fr);transition:width .3s}
+.bars{display:grid;gap:8px}
+.brow{display:grid;grid-template-columns:115px minmax(0,1fr) 68px;gap:10px;align-items:center;font-size:13px}
+.btrack{height:10px;background:#0a0e15;border-radius:99px;overflow:hidden;border:1px solid var(--li)}
+.bfill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gm),var(--fr))}
+.daychart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:140px;padding-top:14px}
+.dcol{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.dstack{width:100%;max-width:40px;display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden;min-height:2px;background:#1e293b}
+.dstack .dg{background:var(--gm)}.dstack .df{background:var(--fr)}
+.dcol small{font-size:11px;color:var(--mu)}.dcol b{font-size:11.5px;color:var(--ink)}
+.empty{padding:28px;text-align:center;color:var(--mu);font-size:14px}
+.note{font-size:12.5px;color:var(--mu)}
+</style>
+</head>
+<body>
+
+<section id="gate">
+  <form class="gcard" id="loginForm">
+    <div class="gbrand">MyReader <span>ADMIN</span></div>
+    <p>관리자 전용 모니터링 콘솔입니다. 현재 접속 현황과 AI 사용량을 실시간으로 확인합니다.</p>
+    <label id="pinRow">초대 번호 (6자리)
+      <input id="inPin" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000000">
+    </label>
+    <label>관리자 비밀번호
+      <input id="inPw" type="password" autocomplete="current-password" placeholder="관리자 비밀번호 입력 (초기값: 초대 번호)">
+    </label>
+    <button class="btn pri" type="submit" id="loginBtn">관리자 콘솔 열기</button>
+    <p class="err" id="loginErr"></p>
+    <p class="note">처음 로그인 시 관리자 비밀번호는 초대 번호 6자리와 같으며, 접속 후 상단 [🔐 비밀번호 변경]에서 따로 설정할 수 있습니다.</p>
+  </form>
+</section>
+
+<main id="dash" hidden>
+  <header class="topbar">
+    <div class="tb-l">
+      <h1>MyReader 관리자 콘솔 <span class="tag">PRIVATE</span></h1>
+      <span class="live-pill on" id="liveBadge"><span class="dot"></span><span id="liveTxt">실시간 연결됨</span></span>
+      <span class="note" id="lastUpd"></span>
+    </div>
+    <div class="tb-r">
+      <button class="btn sm" id="btnAuto">⏱ 자동 갱신: 켜짐 (15초)</button>
+      <button class="btn sm pri" id="btnRef">↻ 지금 새로고침</button>
+      <button class="btn sm" id="btnCsv">📥 CSV 저장</button>
+      <button class="btn sm" id="btnPw">🔐 비밀번호 변경</button>
+      <button class="btn sm bad" id="btnOut">로그아웃</button>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpiGrid"></section>
+
+  <section class="sec">
+    <div class="sh">
+      <h2>🟢 접속 현황 · 기기별 활동 <span class="note" id="sessSub"></span></h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="seg" id="sessSeg">
+          <button data-f="online" class="on">🟢 현재 접속 중</button>
+          <button data-f="today">오늘 접속</button>
+          <button data-f="all">전체 기기</button>
+        </div>
+        <button class="btn sm" id="btnClean" title="30일 이상 미접속 기기 기록 정리">🧹 오래된 기록 정리</button>
+      </div>
+    </div>
+    <p class="note" style="margin:-4px 0 0">💡 메모 코드를 클릭하면 학생/기기 별명(예: 내 노트북, 홍길동)을 지정할 수 있어요. 2분 이내 활동 신호가 있으면 실시간 접속 중으로 표시됩니다.</p>
+    <div class="tbl-wrap" id="sessTbl"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sh">
+      <h2>🤖 AI 사용량 분석</h2>
+      <div class="seg" id="periodSeg">
+        <button data-p="today" class="on">오늘</button>
+        <button data-p="7d">최근 7일</button>
+        <button data-p="all">전체 누적</button>
+      </div>
+    </div>
+    <div id="aiSummary"></div>
+    <div class="two">
+      <div>
+        <h3 style="margin:0 0 10px;font-size:14.5px">📌 기능별 AI 호출</h3>
+        <div id="featBars" class="bars"></div>
+      </div>
+      <div>
+        <h3 style="margin:0 0 10px;font-size:14.5px">📅 최근 7일 일별 AI 호출 (파랑: Gemini · 초록: 무료 AI)</h3>
+        <div id="dayChart" class="daychart"></div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin:6px 0 8px;font-size:14.5px">👤 사용자(메모 코드)별 AI 사용량</h3>
+      <div class="tbl-wrap" id="userAiTbl"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sh">
+      <h2>📜 실시간 AI 호출 로그 <span class="note" id="logSub"></span></h2>
+      <div class="seg" id="logSeg">
+        <button data-l="all" class="on">전체</button>
+        <button data-l="gemini">Gemini</button>
+        <button data-l="free">무료 AI</button>
+        <button data-l="fb">🔄 자동 전환</button>
+        <button data-l="err">❌ 오류만</button>
+      </div>
+    </div>
+    <div class="tbl-wrap" id="logTbl"></div>
+  </section>
+</main>
+
+<script>
+{
+const SHARE_URL='https://script.google.com/macros/s/AKfycbzkGU5SfwqOYX6YQxBMD7RiaT25CzcNsCpAMVVllI2zNIdB4srBBoZyzaObxOHhnfNtng/exec';
+const DAPI='https://www.googleapis.com/drive/v3';
+const DUP='https://www.googleapis.com/upload/drive/v3';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let gTok=null, shareKey='', rootId='', cfgFid=null;
+let adminCfg={pwHash:'',aliases:{}};
+let sessions=[], relayInfo=null, quotaInfo=null, appInfo=null;
+let sessFilter='online', period='today', logFilter='all';
+let autoOn=true, autoTimer=null, loading=false;
+
+async function sha256(str){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mr-admin-v1:'+str));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function todayStr(offDays=0){
+  const d=new Date(Date.now()-offDays*864e5);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function agoTxt(ts){
+  if(!ts)return '-';
+  const s=Math.max(0,Math.round((Date.now()-ts)/1000));
+  if(s<10)return '방금 전';
+  if(s<60)return s+'초 전';
+  if(s<3600)return Math.floor(s/60)+'분 전';
+  if(s<86400)return Math.floor(s/3600)+'시간 전';
+  return Math.floor(s/86400)+'일 전';
+}
+function fmtTime(ts){
+  if(!ts)return '-';
+  return new Date(ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function numFmt(n){return Number(n||0).toLocaleString('ko-KR')}
+function estTok(chars){return Math.round((chars||0)/2.2)}
+
+async function ensureTok(pinInput){
+  if(gTok&&gTok.exp>Date.now()+60e3)return gTok.t;
+  const qs=pinInput?('pin='+encodeURIComponent(pinInput)):('k='+encodeURIComponent(shareKey));
+  const r=await fetch(SHARE_URL+'?'+qs,{cache:'no-store'});
+  const j=await r.json();
+  if(j.error)throw new Error(j.error==='locked'?`잠시 잠겨 있습니다 (${j.wait}분 후 재시도).`:'초대 번호가 올바르지 않습니다.');
+  if(!j.t)throw new Error('인증 토큰을 받지 못했습니다.');
+  if(j.k)shareKey=j.k;
+  gTok={t:j.t,exp:Math.min(j.exp||Date.now()+35*60e3,Date.now()+35*60e3)};
+  return gTok.t;
+}
+async function gf(url,o={}){
+  const t=await ensureTok();
+  const r=await fetch(url,Object.assign({},o,{cache:'no-store',headers:Object.assign({authorization:'Bearer '+t},o.headers||{})}));
+  if(r.status===401&&!o._re){gTok=null;return gf(url,Object.assign({},o,{_re:1}))}
+  if(!r.ok)throw new Error('Drive HTTP '+r.status);
+  return r;
+}
+async function getRoot(){
+  if(rootId)return rootId;
+  const j=await (await gf(`${DAPI}/files?q=${encodeURIComponent("appProperties has {key='mr' and value='root'} and trashed=false")}&fields=files(id)&spaces=drive`)).json();
+  if(!j.files||!j.files[0])throw new Error('MyReader 폴더를 찾지 못했습니다.');
+  return rootId=j.files[0].id;
+}
+async function loadAdminCfg(){
+  const root=await getRoot();
+  const j=await (await gf(`${DAPI}/files?q=${encodeURIComponent(`'${root}' in parents and appProperties has {key='mr' and value='admin_cfg'} and trashed=false`)}&fields=files(id)&spaces=drive`)).json();
+  if(j.files&&j.files[0]){
+    cfgFid=j.files[0].id;
+    try{const d=await (await gf(`${DAPI}/files/${cfgFid}?alt=media`)).json();if(d&&typeof d==='object')adminCfg=Object.assign({pwHash:'',aliases:{}},d)}catch(e){}
+  }
+}
+async function saveAdminCfg(){
+  const root=await getRoot();
+  const meta={name:'관리자설정.json',appProperties:{mr:'admin_cfg'},mimeType:'application/json'};
+  if(!cfgFid)meta.parents=[root];
+  const bd='mra'+Math.random().toString(36).slice(2);
+  const body=new Blob([`--${bd}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\ncontent-type: application/json\r\n\r\n`,JSON.stringify(adminCfg),`\r\n--${bd}--`]);
+  const j=await (await gf(`${DUP}/files${cfgFid?'/'+cfgFid:''}?uploadType=multipart&fields=id`,{method:cfgFid?'PATCH':'POST',headers:{'content-type':'multipart/related; boundary='+bd},body})).json();
+  if(j&&j.id)cfgFid=j.id;
+}
+
+// 초기 로그인 상태 확인
+function readSavedShareKey(){
+  try{const s=JSON.parse(localStorage.getItem('mr_settings')||'{}');if(s.shareKey)return s.shareKey}catch(e){}
+  try{return sessionStorage.getItem('mr_adm_k')||''}catch(e){}
+  return '';
+}
+shareKey=readSavedShareKey();
+if(shareKey)$('#pinRow').hidden=true;
+
+$('#loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const err=$('#loginErr'), btn=$('#loginBtn');
+  err.textContent=''; btn.disabled=true; btn.textContent='인증 확인 중…';
+  try{
+    const pin=($('#inPin').value||'').replace(/\D/g,'');
+    const pw=($('#inPw').value||'').trim();
+    if(!pw)throw new Error('관리자 비밀번호를 입력해 주세요.');
+    if(!shareKey){
+      if(!pin)throw new Error('초대 번호 6자리를 입력해 주세요.');
+      await ensureTok(pin);
+    }else{
+      await ensureTok();
+    }
+    await loadAdminCfg();
+    const h=await sha256(pw);
+    if(adminCfg.pwHash){
+      if(h!==adminCfg.pwHash)throw new Error('관리자 비밀번호가 맞지 않습니다.');
+    }else{
+      // 최초 로그인: 입력한 비밀번호가 초대 번호와 같은지 Apps Script로 검증
+      const checkPin=pw.replace(/\D/g,'');
+      let ok=false;
+      if(checkPin&&checkPin.length>=4){
+        const r=await (await fetch(SHARE_URL+'?pin='+encodeURIComponent(checkPin),{cache:'no-store'})).json();
+        if(r&&r.t)ok=true;
+      }
+      if(!ok)throw new Error('최초 관리자 비밀번호는 6자리 초대 번호와 같습니다.');
+      adminCfg.pwHash=h;
+      await saveAdminCfg();
+    }
+    try{sessionStorage.setItem('mr_adm_ok','1');sessionStorage.setItem('mr_adm_k',shareKey);sessionStorage.setItem('mr_adm_h',h)}catch(x){}
+    enterDash();
+  }catch(ex){
+    err.textContent=ex.message||'인증에 실패했습니다.';
+  }finally{
+    btn.disabled=false; btn.textContent='관리자 콘솔 열기';
+  }
+});
+
+// 같은 탭 세션 자동 복구
+(async()=>{
+  try{
+    if(sessionStorage.getItem('mr_adm_ok')==='1'&&sessionStorage.getItem('mr_adm_k')){
+      shareKey=sessionStorage.getItem('mr_adm_k');
+      await ensureTok();
+      await loadAdminCfg();
+      if(!adminCfg.pwHash||adminCfg.pwHash===sessionStorage.getItem('mr_adm_h'))enterDash();
+    }
+  }catch(e){}
+})();
+
+function enterDash(){
+  $('#gate').hidden=true;
+  $('#dash').hidden=false;
+  refreshAll();
+  startAuto();
+}
+function startAuto(){
+  clearInterval(autoTimer);
+  if(autoOn)autoTimer=setInterval(()=>{if(document.visibilityState==='visible')refreshAll()},15000);
+}
+
+async function pool(arr,n,fn){
+  const out=new Array(arr.length);let i=0;
+  await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{while(i<arr.length){const k=i++;out[k]=await fn(arr[k])}}));
+  return out;
+}
+
+async function refreshAll(){
+  if(loading)return; loading=true;
+  const lp=$('#liveBadge'), lt=$('#liveTxt');
+  lt.textContent='불러오는 중…';
+  try{
+    const root=await getRoot();
+    const [sRes,rRes,aRes,qRes]=await Promise.all([
+      gf(`${DAPI}/files?q=${encodeURIComponent(`'${root}' in parents and appProperties has {key='mr' and value='sess'} and trashed=false`)}&fields=files(id,name,modifiedTime)&pageSize=200&spaces=drive`).then(r=>r.json()),
+      gf(`${DAPI}/files?q=${encodeURIComponent(`'${root}' in parents and appProperties has {key='mr' and value='relay'} and trashed=false`)}&fields=files(id,modifiedTime)&spaces=drive`).then(r=>r.json()),
+      gf(`${DAPI}/files?q=${encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime,size)&spaces=drive`).then(r=>r.json()),
+      gf(`${DAPI}/about?fields=storageQuota`).then(r=>r.json()).catch(()=>({}))
+    ]);
+    const files=sRes.files||[];
+    const list=await pool(files,8,async f=>{
+      try{
+        const d=await (await gf(`${DAPI}/files/${f.id}?alt=media`)).json();
+        return Object.assign(d,{_fid:f.id,_mt:Date.parse(f.modifiedTime)||d.lastSeen||0});
+      }catch(e){return null}
+    });
+    sessions=list.filter(Boolean).sort((a,b)=>(b.lastSeen||b._mt)-(a.lastSeen||a._mt));
+    const rf=(rRes.files||[])[0];
+    relayInfo=rf?{at:Date.parse(rf.modifiedTime),active:Date.now()-Date.parse(rf.modifiedTime)<100e3}:{at:0,active:false};
+    appInfo=(aRes.files||[])[0]||null;
+    quotaInfo=(qRes&&qRes.storageQuota)||null;
+    lp.classList.add('on');
+    lt.textContent='실시간 연결됨';
+    $('#lastUpd').textContent='최근 갱신: '+new Date().toLocaleTimeString('ko-KR');
+    renderAll();
+  }catch(e){
+    lp.classList.remove('on');
+    lt.textContent='연결 오류: '+e.message;
+  }finally{loading=false}
+}
+
+const isOnline=s=>!!(s&&s.online!==false&&Date.now()-(s.lastSeen||s._mt||0)<125e3);
+const aliasOf=code=>(adminCfg.aliases&&adminCfg.aliases[code])||'';
+const userLabel=code=>aliasOf(code)?`${aliasOf(code)} (${code})`:code;
+
+function periodDays(){
+  if(period==='today')return new Set([todayStr(0)]);
+  if(period==='7d'){const s=new Set();for(let i=0;i<7;i++)s.add(todayStr(i));return s}
+  return null;
+}
+
+function aggAi(daysSet){
+  const tot={calls:0,ok:0,err:0,fallback:0,viaRelay:0,inChars:0,outChars:0,
+    gemini:{calls:0,ok:0,err:0,inChars:0,outChars:0},
+    free:{calls:0,ok:0,err:0,fallback:0,viaRelay:0,inChars:0,outChars:0},
+    byFeature:{},byUser:{}};
+  for(const s of sessions){
+    const uKey=s.code||s.sid;
+    for(const [day,obj] of Object.entries(s.usageByDay||{})){
+      if(daysSet&&!daysSet.has(day))continue;
+      for(const [pk,b] of Object.entries(obj||{})){
+        const k=pk==='free'?'free':'gemini';
+        const c=b.calls||0;
+        tot.calls+=c; tot.ok+=(b.ok||0); tot.err+=(b.err||0);
+        tot.fallback+=(b.fallback||0); tot.viaRelay+=(b.viaRelay||0);
+        tot.inChars+=(b.inChars||0); tot.outChars+=(b.outChars||0);
+        tot[k].calls+=c; tot[k].ok+=(b.ok||0); tot[k].err+=(b.err||0);
+        tot[k].inChars+=(b.inChars||0); tot[k].outChars+=(b.outChars||0);
+        if(k==='free'){tot.free.fallback+=(b.fallback||0);tot.free.viaRelay+=(b.viaRelay||0)}
+        for(const [fn,fc] of Object.entries(b.byFeature||{})){
+          tot.byFeature[fn]=(tot.byFeature[fn]||0)+fc;
+        }
+        const u=tot.byUser[uKey]=tot.byUser[uKey]||{code:uKey,calls:0,gemini:0,free:0,fb:0,err:0,chars:0,lastSeen:0};
+        u.calls+=c; u[k]+=c; u.fb+=(b.fallback||0); u.err+=(b.err||0);
+        u.chars+=(b.inChars||0)+(b.outChars||0);
+        u.lastSeen=Math.max(u.lastSeen,s.lastSeen||0);
+      }
+    }
+  }
+  return tot;
+}
+
+function renderAll(){
+  const online=sessions.filter(isOnline);
+  const today=todayStr(0);
+  const todayDev=sessions.filter(s=>(s.lastSeen||0)>=new Date(today+'T00:00:00').getTime());
+  const ai=aggAi(periodDays());
+  const okRate=ai.calls?Math.round(ai.ok/ai.calls*100):100;
+  const pLbl=period==='today'?'오늘':period==='7d'?'최근 7일':'전체 누적';
+  const qTxt=quotaInfo&&quotaInfo.limit?`${(quotaInfo.usage/1e9).toFixed(1)}GB / ${(quotaInfo.limit/1e9).toFixed(0)}GB`:'-';
+
+  $('#kpiGrid').innerHTML=`
+    <div class="kpi ok"><span class="kl">🟢 현재 실시간 접속자</span><div class="kv">${online.length}명</div><div class="ks">오늘 접속 기기 ${todayDev.length}대 · 누적 ${sessions.length}대</div></div>
+    <div class="kpi gm"><span class="kl">🤖 AI 호출 (${pLbl})</span><div class="kv">${numFmt(ai.calls)}회</div><div class="ks">성공률 ${okRate}% · 오류 ${numFmt(ai.err)}건 · 추정 ${numFmt(estTok(ai.inChars+ai.outChars))} tok</div></div>
+    <div class="kpi hl"><span class="kl">⚡ Gemini · 무료 AI 분담</span><div class="kv">${numFmt(ai.gemini.calls)} / ${numFmt(ai.free.calls)}</div><div class="ks">자동 전환 ${numFmt(ai.fallback)}회 · 외부중계 ${numFmt(ai.viaRelay)}회</div></div>
+    <div class="kpi ${relayInfo&&relayInfo.active?'ok':'warn'}"><span class="kl">💻 노트북 무료 AI 중계</span><div class="kv">${relayInfo&&relayInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${relayInfo&&relayInfo.at?`마지막 신호 ${agoTxt(relayInfo.at)}`:'신호 없음'} · 드라이브 ${qTxt}</div></div>
+  `;
+
+  renderSessions(online,todayDev);
+  renderAi(ai,pLbl);
+  renderLogs();
+}
+
+function renderSessions(online,todayDev){
+  const list=sessFilter==='online'?online:sessFilter==='today'?todayDev:sessions;
+  $('#sessSub').textContent=`표시 ${list.length}대 (실시간 ${online.length} · 오늘 ${todayDev.length} · 전체 ${sessions.length})`;
+  if(!list.length){
+    $('#sessTbl').innerHTML=`<div class="empty">${sessFilter==='online'?'현재 실시간 접속 중인 기기가 없습니다.':'해당 조건의 접속 기록이 없습니다.'}</div>`;
+    return;
+  }
+  const latestVer=sessions.map(s=>s.ver||'').sort().pop()||'';
+  $('#sessTbl').innerHTML=`<table>
+    <thead><tr><th>상태</th><th>사용자(메모 코드)</th><th>기기 · 접속처</th><th>현재 보고 있는 화면</th><th>AI · 무료AI</th><th>버전</th><th>최근 활동</th></tr></thead>
+    <tbody>${list.map(s=>{
+      const on=isOnline(s);
+      const oldVer=latestVer&&s.ver&&s.ver!==latestVer;
+      return `<tr>
+        <td><span class="badge ${on?'b-on':'b-off'}">${on?'🟢 접속 중':'⚪ 오프라인'}</span></td>
+        <td><button type="button" class="code-btn" data-alias="${esc(s.code||s.sid)}" title="클릭해서 별명 설정">${esc(userLabel(s.code||s.sid))}</button><div class="note">방문 ${numFmt(s.visits||1)}회</div></td>
+        <td><b>${esc(s.device||'-')}</b> · ${esc(s.browser||'-')}<div class="note">${esc(s.host||'-')}</div></td>
+        <td><b>${esc(s.proj||'-')}</b> · <span class="badge b-ver">${esc(s.tab||'-')}</span><div class="note">${esc(s.item||'홈 메뉴')}</div></td>
+        <td><span class="badge ${s.prov==='free'?'b-fr':'b-gm'}">${s.prov==='free'?'무료 AI':'Gemini'}</span><div class="note">${esc(s.freeStat||'-')}</div></td>
+        <td><span class="badge ${oldVer?'b-fb':'b-off'}">${esc(s.ver||'-')}</span></td>
+        <td><b>${agoTxt(s.lastSeen||s._mt)}</b><div class="note">${fmtTime(s.lastSeen||s._mt)}</div></td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function renderAi(ai,pLbl){
+  const gPct=ai.calls?Math.round(ai.gemini.calls/ai.calls*100):50;
+  const fPct=ai.calls?100-gPct:50;
+  $('#aiSummary').innerHTML=`
+    <div style="display:grid;gap:8px">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13.5px">
+        <span><b style="color:#60a5fa">■ Gemini</b> ${numFmt(ai.gemini.calls)}회 (${ai.calls?gPct:0}%) · 입력 ${numFmt(ai.gemini.inChars)}자 / 출력 ${numFmt(ai.gemini.outChars)}자</span>
+        <span><b style="color:#34d399">■ 무료 AI (FreeLLMAPI)</b> ${numFmt(ai.free.calls)}회 (${ai.calls?fPct:0}%) · 자동전환 ${numFmt(ai.free.fallback)}회 · 외부중계 ${numFmt(ai.free.viaRelay)}회</span>
+      </div>
+      <div class="ratio"><div class="rg" style="width:${ai.calls?gPct:0}%"></div><div class="rf" style="width:${ai.calls?fPct:0}%"></div></div>
+      <div class="note">${pLbl} 총 입출력 ${numFmt(ai.inChars+ai.outChars)}자 (추정 약 ${numFmt(estTok(ai.inChars+ai.outChars))} 토큰) · 오류 ${numFmt(ai.err)}건</div>
+    </div>`;
+
+  const feats=Object.entries(ai.byFeature).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const fMax=feats.length?feats[0][1]:1;
+  $('#featBars').innerHTML=feats.length
+    ? feats.map(([fn,cnt])=>`<div class="brow"><span>${esc(fn)}</span><div class="btrack"><div class="bfill" style="width:${Math.max(4,Math.round(cnt/fMax*100))}%"></div></div><b style="text-align:right">${numFmt(cnt)}회</b></div>`).join('')
+    : '<div class="empty">이 기간의 AI 호출 기록이 없습니다.</div>';
+
+  // 최근 7일 일별 차트
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const d=todayStr(i);
+    let g=0,f=0;
+    for(const s of sessions){
+      const o=s.usageByDay&&s.usageByDay[d];if(!o)continue;
+      g+=(o.gemini&&o.gemini.calls)||0;
+      f+=(o.free&&o.free.calls)||0;
+    }
+    days.push({d,lbl:d.slice(5),g,f,t:g+f});
+  }
+  const dMax=Math.max(1,...days.map(x=>x.t));
+  $('#dayChart').innerHTML=days.map(x=>{
+    const gh=Math.round(x.g/dMax*96), fh=Math.round(x.f/dMax*96);
+    return `<div class="dcol" title="${x.d}: Gemini ${x.g}회, 무료AI ${x.f}회"><b>${x.t||''}</b><div class="dstack"><div class="dg" style="height:${gh}px"></div><div class="df" style="height:${fh}px"></div></div><small>${x.lbl}</small></div>`;
+  }).join('');
+
+  // 사용자별 사용량 테이블
+  const users=Object.values(ai.byUser).sort((a,b)=>b.calls-a.calls);
+  $('#userAiTbl').innerHTML=users.length
+    ? `<table><thead><tr><th>사용자(메모 코드)</th><th>총 호출</th><th>Gemini</th><th>무료 AI</th><th>자동 전환</th><th>오류</th><th>추정 토큰</th><th>최근 접속</th></tr></thead>
+       <tbody>${users.map(u=>`<tr>
+         <td><button type="button" class="code-btn" data-alias="${esc(u.code)}">${esc(userLabel(u.code))}</button></td>
+         <td><b>${numFmt(u.calls)}회</b></td>
+         <td><span class="badge b-gm">${numFmt(u.gemini)}</span></td>
+         <td><span class="badge b-fr">${numFmt(u.free)}</span></td>
+         <td>${u.fb?`<span class="badge b-fb">${numFmt(u.fb)}</span>`:'-'}</td>
+         <td>${u.err?`<span class="badge b-err">${numFmt(u.err)}</span>`:'0'}</td>
+         <td>${numFmt(estTok(u.chars))}</td>
+         <td>${agoTxt(u.lastSeen)}</td>
+       </tr>`).join('')}</tbody></table>`
+    : '<div class="empty">이 기간의 사용자별 AI 기록이 없습니다.</div>';
+}
+
+function renderLogs(){
+  let all=[];
+  for(const s of sessions){
+    for(const lg of s.logs||[])all.push(Object.assign({code:s.code||s.sid},lg));
+  }
+  all.sort((a,b)=>(b.at||0)-(a.at||0));
+  if(logFilter==='gemini')all=all.filter(x=>x.prov==='gemini');
+  else if(logFilter==='free')all=all.filter(x=>x.prov==='free');
+  else if(logFilter==='fb')all=all.filter(x=>x.fallback);
+  else if(logFilter==='err')all=all.filter(x=>!x.ok);
+  const show=all.slice(0,60);
+  $('#logSub').textContent=`최근 ${show.length}건 (전체 ${all.length}건)`;
+  if(!show.length){$('#logTbl').innerHTML='<div class="empty">표시할 AI 호출 로그가 없습니다.</div>';return}
+  $('#logTbl').innerHTML=`<table>
+    <thead><tr><th>시각</th><th>사용자</th><th>기능</th><th>AI · 모델</th><th>입/출력</th><th>소요</th><th>결과</th></tr></thead>
+    <tbody>${show.map(x=>`<tr>
+      <td style="white-space:nowrap">${fmtTime(x.at)}</td>
+      <td><button type="button" class="code-btn" data-alias="${esc(x.code)}">${esc(userLabel(x.code))}</button></td>
+      <td><b>${esc(x.feature||'-')}</b></td>
+      <td><span class="badge ${x.prov==='free'?'b-fr':'b-gm'}">${x.prov==='free'?'무료 AI':'Gemini'}</span> ${x.fallback?'<span class="badge b-fb">자동전환</span>':''} ${x.viaRelay?'<span class="badge b-ver">외부중계</span>':''} <span class="note">${esc(x.model||'')}</span></td>
+      <td style="white-space:nowrap">${numFmt(x.inChars)} / ${numFmt(x.outChars)}자</td>
+      <td style="white-space:nowrap">${x.ms?(x.ms/1000).toFixed(1)+'초':'-'}</td>
+      <td>${x.ok?'<span class="badge b-on">성공</span>':`<span class="badge b-err" title="${esc(x.err||'')}">오류</span> <span class="note">${esc((x.err||'').slice(0,45))}</span>`}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+// 이벤트 바인딩
+$('#sessSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sessFilter=b.dataset.f;$$('#sessSeg button').forEach(x=>x.classList.toggle('on',x===b));renderAll()});
+$('#periodSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;period=b.dataset.p;$$('#periodSeg button').forEach(x=>x.classList.toggle('on',x===b));renderAll()});
+$('#logSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;logFilter=b.dataset.l;$$('#logSeg button').forEach(x=>x.classList.toggle('on',x===b));renderLogs()});
+$('#btnRef').onclick=()=>refreshAll();
+$('#btnAuto').onclick=()=>{autoOn=!autoOn;$('#btnAuto').textContent=autoOn?'⏱ 자동 갱신: 켜짐 (15초)':'⏱ 자동 갱신: 꺼짐';startAuto()};
+$('#btnOut').onclick=()=>{try{sessionStorage.removeItem('mr_adm_ok');sessionStorage.removeItem('mr_adm_h')}catch(e){}clearInterval(autoTimer);location.reload()};
+
+$('#btnPw').onclick=async()=>{
+  const np=prompt('새 관리자 비밀번호를 입력하세요 (4자 이상):','');
+  if(!np)return;
+  if(np.trim().length<4){alert('4자 이상 입력해 주세요.');return}
+  const np2=prompt('새 관리자 비밀번호를 한 번 더 입력하세요:','');
+  if(np.trim()!==(np2||'').trim()){alert('비밀번호가 일치하지 않습니다.');return}
+  try{
+    const h=await sha256(np.trim());
+    adminCfg.pwHash=h;
+    await saveAdminCfg();
+    try{sessionStorage.setItem('mr_adm_h',h)}catch(e){}
+    alert('관리자 비밀번호를 변경했습니다. 다음 로그인부터 새 비밀번호가 적용됩니다.');
+  }catch(e){alert('변경 실패: '+e.message)}
+};
+
+$('#btnClean').onclick=async()=>{
+  const cut=Date.now()-30*864e5;
+  const old=sessions.filter(s=>!isOnline(s)&&(s.lastSeen||s._mt||0)<cut);
+  if(!old.length){alert('30일 이상 미접속한 오래된 기록이 없습니다.');return}
+  if(!confirm(`30일 이상 미접속한 기기 기록 ${old.length}개를 정리할까요?`))return;
+  for(const s of old){
+    await gf(`${DAPI}/files/${s._fid}?fields=id`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({trashed:true})}).catch(()=>{});
+  }
+  await refreshAll();
+};
+
+$('#btnCsv').onclick=()=>{
+  const rows=[['시각','메모코드','별명','기능','AI','모델','자동전환','외부중계','입력글자','출력글자','소요ms','성공','오류']];
+  for(const s of sessions){
+    for(const x of s.logs||[]){
+      rows.push([fmtTime(x.at),x.code||s.code||s.sid,aliasOf(x.code||s.code),x.feature,x.prov,x.model,x.fallback?'Y':'N',x.viaRelay?'Y':'N',x.inChars,x.outChars,x.ms,x.ok?'OK':'ERR',x.err||'']);
+    }
+  }
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`MyReader_AI사용량_${todayStr(0)}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+};
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-alias]');if(!b)return;
+  const code=b.dataset.alias;
+  const cur=aliasOf(code);
+  const v=prompt(`메모 코드 [${code}]의 표시 별명을 입력하세요 (비우면 삭제)\n예: 내 노트북, 김철수, 실습실 태블릿`,cur);
+  if(v===null)return;
+  adminCfg.aliases=adminCfg.aliases||{};
+  if(v.trim())adminCfg.aliases[code]=v.trim().slice(0,24);
+  else delete adminCfg.aliases[code];
+  try{await saveAdminCfg();renderAll()}catch(err){alert('저장 실패: '+err.message)}
+});
+}
+</script>
+</body>
+</html>
