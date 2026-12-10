@@ -1,2 +1,5 @@
 app.html
 *.bak
+
+.vercel
+.env*
