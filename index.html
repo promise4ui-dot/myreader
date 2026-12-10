@@ -7,7 +7,12 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font
 .brand{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
 .brand span{background:linear-gradient(transparent 68%,rgba(255,214,10,.78) 68%);padding:0 2px}
 .sub{color:#8b93a3;font-size:14px;margin:0 0 18px}
-#m{margin:8px 0;font-size:15px;color:#cbd5e1}
+.loader{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 0;text-align:center}
+.loader[hidden]{display:none!important}
+.spin{width:36px;height:36px;border:3.5px solid #2e3746;border-top-color:#ffd60a;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#m{margin:0;font-size:15px;color:#e2e8f0;font-weight:600}
+.lsub{margin:0;font-size:13px;color:#8b93a3}
 form{display:grid;gap:12px}
 form[hidden]{display:none!important}
 label{display:grid;gap:6px;font-size:14px;color:#cbd5e1;font-weight:600}
@@ -21,7 +26,7 @@ button:hover{filter:brightness(1.06)}
 <body><div class="card">
 <div class="brand">My<span>Reader</span></div>
 <p class="sub">NCS 자동차정비 · 무료 AI 교재 리더</p>
-<p id="m">MyReader 불러오는 중…</p>
+<div id="ld" class="loader" role="status" aria-live="polite"><div class="spin"></div><p id="m">MyReader 앱을 불러오는 중입니다…</p><p class="lsub">잠시만 기다려 주세요</p></div>
 <form id="f" hidden><label>초대 번호 6자리<input id="pin" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000000"></label><button>들어가기</button><p id="e"></p><p class="hint">번호는 MyReader 주인에게 받으세요. 처음 한 번만 넣으면 그다음부터는 바로 열려요.</p></form>
 </div>
 <script>
@@ -32,6 +37,7 @@ const st=()=>{try{return JSON.parse(localStorage.getItem('mr_settings')||'{}')}c
 function keep(k){const s=st();s.shareKey=k;localStorage.setItem('mr_settings',JSON.stringify(s))}
 async function boot(j){
   let h='';
+  document.getElementById('m').textContent='최신 MyReader 앱을 내려받는 중…';
   try{
     const A={headers:{authorization:'Bearer '+j.t}};
     const l=await (await fetch(D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id)',A)).json();
@@ -40,15 +46,16 @@ async function boot(j){
     try{localStorage.setItem('mr_app',h)}catch(e){}
   }catch(e){h=localStorage.getItem('mr_app')||''}
   if(!h){document.getElementById('m').textContent='MyReader를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
+  document.getElementById('m').textContent='앱을 실행하는 중…';
   document.open();document.write(h);document.close();
 }
 (async()=>{
   const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||st().shareKey||'';
   if(k){try{const j=await (await fetch(S+'?k='+encodeURIComponent(k))).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}}
-  document.getElementById('m').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
+  document.getElementById('ld').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
   f.onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='확인 중…';
     try{const j=await (await fetch(S+'?pin='+encodeURIComponent(document.getElementById('pin').value.replace(/\D/g,'')))).json();
-      if(j.t&&j.k){keep(j.k);f.hidden=true;document.getElementById('m').hidden=false;return boot(j)}
+      if(j.t&&j.k){keep(j.k);f.hidden=true;document.getElementById('ld').hidden=false;return boot(j)}
       e.textContent=j.error==='locked'?`잘못 넣은 횟수가 많아 ${j.wait}분 뒤에 다시 넣을 수 있어요.`:'번호가 맞지 않아요. 다시 확인해 주세요.'}
     catch(x){e.textContent='인터넷 연결을 확인해 주세요.'}};
 })();

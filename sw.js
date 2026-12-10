@@ -1,5 +1,5 @@
 // MyReader 오프라인 지원: 앱 화면과 라이브러리 파일만 저장 (AI 요청은 저장하지 않음)
-const C='myreader-v18';
+const C='myreader-v19';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
