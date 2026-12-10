@@ -1,7 +1,29 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyReader</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"></head>
-<body style="font-family:system-ui,sans-serif;padding:24px;color:#333;max-width:420px;margin:0 auto"><p id="m">MyReader 불러오는 중…</p>
-<form id="f" hidden style="display:grid;gap:12px"><h2 style="margin:0">MyReader</h2><label>초대 번호 6자리<br><input id="pin" inputmode="numeric" maxlength="7" autocomplete="off" style="font-size:28px;letter-spacing:.2em;width:100%;box-sizing:border-box;padding:10px;margin-top:6px;border:2px solid #ccc;border-radius:10px"></label><button style="font-size:18px;padding:12px;border-radius:10px;border:0;background:#111;color:#fff">들어가기</button><p id="e" style="color:#c00;margin:0"></p><p style="color:#777;font-size:14px;margin:0">번호는 MyReader 주인에게 받으세요. 처음 한 번만 넣으면 그다음부터는 바로 열려요.</p></form>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyReader NCS — 무료 AI 교재 리더</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#12161d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#12161d;color:#e9ecf1}
+.card{width:min(420px,100%);background:#1a2029;border:1px solid #2e3746;border-radius:18px;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.brand{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+.brand span{background:linear-gradient(transparent 68%,rgba(255,214,10,.78) 68%);padding:0 2px}
+.sub{color:#8b93a3;font-size:14px;margin:0 0 18px}
+#m{margin:8px 0;font-size:15px;color:#cbd5e1}
+form{display:grid;gap:12px}
+form[hidden]{display:none!important}
+label{display:grid;gap:6px;font-size:14px;color:#cbd5e1;font-weight:600}
+input{font-size:28px;letter-spacing:.22em;text-align:center;width:100%;padding:12px;border:2px solid #394150;border-radius:12px;background:#0e1218;color:#fff;outline:none}
+input:focus{border-color:#ffd60a}
+button{font-size:17px;font-weight:700;padding:13px;border-radius:12px;border:0;background:#ffd60a;color:#111;cursor:pointer}
+button:hover{filter:brightness(1.06)}
+#e{color:#f87171;font-size:14px;margin:0;min-height:1.2em}
+.hint{color:#8b93a3;font-size:13px;margin:0;line-height:1.5}
+</style></head>
+<body><div class="card">
+<div class="brand">My<span>Reader</span></div>
+<p class="sub">NCS 자동차정비 · 무료 AI 교재 리더</p>
+<p id="m">MyReader 불러오는 중…</p>
+<form id="f" hidden><label>초대 번호 6자리<input id="pin" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000000"></label><button>들어가기</button><p id="e"></p><p class="hint">번호는 MyReader 주인에게 받으세요. 처음 한 번만 넣으면 그다음부터는 바로 열려요.</p></form>
+</div>
 <script>
 // 앱 본체는 주인의 구글 드라이브(MyReader 앱 파일)에서 받아요. 앱을 고치면 드라이브 파일만 바꾸면 돼요.
 const S='https://script.google.com/macros/s/AKfycbzkGU5SfwqOYX6YQxBMD7RiaT25CzcNsCpAMVVllI2zNIdB4srBBoZyzaObxOHhnfNtng/exec';
