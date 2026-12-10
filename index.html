@@ -37,13 +37,22 @@ const st=()=>{try{return JSON.parse(localStorage.getItem('mr_settings')||'{}')}c
 function keep(k){const s=st();s.shareKey=k;localStorage.setItem('mr_settings',JSON.stringify(s))}
 async function boot(j){
   let h='';
-  document.getElementById('m').textContent='최신 MyReader 앱을 내려받는 중…';
+  document.getElementById('m').textContent='최신 MyReader 버전을 확인하는 중…';
   try{
-    const A={headers:{authorization:'Bearer '+j.t}};
-    const l=await (await fetch(D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id)',A)).json();
-    h=await (await fetch(D+'/'+l.files[0].id+'?alt=media',A)).text();
-    if(!/^<!DOCTYPE html>/i.test(h))throw new Error('bad app');
-    try{localStorage.setItem('mr_app',h)}catch(e){}
+    const A={headers:{authorization:'Bearer '+j.t},cache:'no-store'};
+    const l=await (await fetch(D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)',A)).json();
+    const f=l.files&&l.files[0];
+    if(!f)throw new Error('no app');
+    const prevMt=localStorage.getItem('mr_app_mt')||'';
+    const cached=localStorage.getItem('mr_app')||'';
+    if(cached&&prevMt&&prevMt===f.modifiedTime&&/^<!DOCTYPE html>/i.test(cached)){
+      h=cached;
+    }else{
+      document.getElementById('m').textContent=prevMt?'새 버전이 있어 자동으로 업데이트하는 중…':'최신 MyReader 앱을 내려받는 중…';
+      h=await (await fetch(D+'/'+f.id+'?alt=media&t='+Date.now(),A)).text();
+      if(!/^<!DOCTYPE html>/i.test(h))throw new Error('bad app');
+      try{localStorage.setItem('mr_app',h);localStorage.setItem('mr_app_mt',f.modifiedTime||'');localStorage.setItem('mr_app_id',f.id)}catch(e){}
+    }
   }catch(e){h=localStorage.getItem('mr_app')||''}
   if(!h){document.getElementById('m').textContent='MyReader를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
   document.getElementById('m').textContent='앱을 실행하는 중…';
@@ -51,7 +60,7 @@ async function boot(j){
 }
 (async()=>{
   const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||st().shareKey||'';
-  if(k){try{const j=await (await fetch(S+'?k='+encodeURIComponent(k))).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}}
+  if(k){try{const j=await (await fetch(S+'?k='+encodeURIComponent(k),{cache:'no-store'})).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}}
   document.getElementById('ld').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
   f.onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='확인 중…';
     try{const j=await (await fetch(S+'?pin='+encodeURIComponent(document.getElementById('pin').value.replace(/\D/g,'')))).json();
