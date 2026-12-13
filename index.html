@@ -59,13 +59,17 @@ async function boot(j){
   document.open();document.write(h);document.close();
 }
 (async()=>{
-  const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||st().shareKey||'';
+  const hk=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||'';
+  const savedK=st().shareKey||'';
+  const k=hk||savedK;
   if(k){
     const cached=localStorage.getItem('mr_app')||'';
-    if(cached&&/^<!DOCTYPE html>/i.test(cached)&&/[#&](?:manual|tool=|page=|video=|view=|chat|ipche)\b/.test(location.hash)){
+    const sameKey=!hk||hk===savedK;
+    if(cached&&/^<!DOCTYPE html>/i.test(cached)&&sameKey){
+      // 이미 최신 앱이 기기에 저장돼 있으면 기다리지 않고 즉시 실행 (버전 비교는 앱 안에서 백그라운드 자동 수행)
       document.open();document.write(cached);document.close();return;
     }
-    try{const j=await (await fetch(S+'?k='+encodeURIComponent(k),{cache:'no-store'})).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}
+    try{const j=await (await fetch(S+'?k='+encodeURIComponent(k),{cache:'no-store'})).json();if(j.t){keep(k);return boot(j)}}catch(e){if(cached){document.open();document.write(cached);document.close();return}}
   }
   document.getElementById('ld').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
   f.onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='확인 중…';
