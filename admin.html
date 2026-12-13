@@ -167,7 +167,7 @@ tr:hover td{background:#ffffff06}
         <div id="featBars" class="bars"></div>
       </div>
       <div>
-        <h3 style="margin:0 0 10px;font-size:14.5px">📅 최근 7일 일별 AI 호출 (파랑: Gemini · 초록: 무료 AI · 보라: Claude)</h3>
+        <h3 style="margin:0 0 10px;font-size:14.5px">📅 최근 7일 일별 AI 호출 (파랑: Gemini · 초록: 무료 AI · 보라: 정밀도해 AGY·Claude)</h3>
         <div id="dayChart" class="daychart"></div>
       </div>
     </div>
@@ -184,6 +184,7 @@ tr:hover td{background:#ffffff06}
         <button data-l="all" class="on">전체</button>
         <button data-l="gemini">Gemini</button>
         <button data-l="free">무료 AI</button>
+        <button data-l="agy">🚀 Antigravity</button>
         <button data-l="claude">Claude</button>
         <button data-l="fb">🔄 자동 전환</button>
         <button data-l="err">❌ 오류만</button>
@@ -408,7 +409,7 @@ function aggAi(daysSet){
     for(const [day,obj] of Object.entries(s.usageByDay||{})){
       if(daysSet&&!daysSet.has(day))continue;
       for(const [pk,b] of Object.entries(obj||{})){
-        const k=pk==='free'?'free':pk==='claude'?'claude':'gemini';
+        const k=pk==='free'?'free':(pk==='claude'||pk==='agy')?'claude':'gemini';
         const c=b.calls||0;
         tot.calls+=c; tot.ok+=(b.ok||0); tot.err+=(b.err||0);
         tot.fallback+=(b.fallback||0); tot.viaRelay+=(b.viaRelay||0);
@@ -441,9 +442,9 @@ function renderAll(){
   $('#kpiGrid').innerHTML=`
     <div class="kpi ok"><span class="kl">🟢 현재 실시간 접속자</span><div class="kv">${online.length}명</div><div class="ks">오늘 접속 기기 ${todayDev.length}대 · 누적 ${sessions.length}대</div></div>
     <div class="kpi gm"><span class="kl">🤖 AI 호출 (${pLbl})</span><div class="kv">${numFmt(ai.calls)}회</div><div class="ks">성공률 ${okRate}% · 오류 ${numFmt(ai.err)}건 · 추정 ${numFmt(estTok(ai.inChars+ai.outChars))} tok</div></div>
-    <div class="kpi hl"><span class="kl">⚡ Gemini · 무료 · Claude</span><div class="kv">${numFmt(ai.gemini.calls)} / ${numFmt(ai.free.calls)} / ${numFmt(ai.claude.calls)}</div><div class="ks">자동 전환 ${numFmt(ai.fallback)}회 · 외부중계 ${numFmt(ai.viaRelay)}회</div></div>
+    <div class="kpi hl"><span class="kl">⚡ Gemini · 무료 · 정밀도해</span><div class="kv">${numFmt(ai.gemini.calls)} / ${numFmt(ai.free.calls)} / ${numFmt(ai.claude.calls)}</div><div class="ks">자동 전환 ${numFmt(ai.fallback)}회 · 외부중계 ${numFmt(ai.viaRelay)}회</div></div>
     <div class="kpi ${relayInfo&&relayInfo.active?'ok':'warn'}"><span class="kl">💻 노트북 무료 AI 중계</span><div class="kv">${relayInfo&&relayInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${relayInfo&&relayInfo.at?`마지막 신호 ${agoTxt(relayInfo.at)}`:'신호 없음'} · 드라이브 ${qTxt}</div></div>
-    <div class="kpi ${anaInfo&&anaInfo.active?'ok':'warn'}"><span class="kl">🧊 입체그림 Claude 중계</span><div class="kv">${anaInfo&&anaInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${anaInfo&&anaInfo.at?`마지막 신호 ${agoTxt(anaInfo.at)}`:'신호 없음'}${anaInfo&&anaInfo.ver?' · '+esc(anaInfo.ver.slice(0,22)):''}</div></div>
+    <div class="kpi ${anaInfo&&anaInfo.active?'ok':'warn'}"><span class="kl">🧊 입체그림 노트북 중계</span><div class="kv">${anaInfo&&anaInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${anaInfo&&anaInfo.at?`마지막 신호 ${agoTxt(anaInfo.at)}`:'신호 없음'}${anaInfo&&anaInfo.ver?' · '+esc(anaInfo.ver.slice(0,30)):''}</div></div>
   `;
 
   renderSessions(online,todayDev);
@@ -486,7 +487,7 @@ function renderAi(ai,pLbl){
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13.5px">
         <span><b style="color:#60a5fa">■ Gemini</b> ${numFmt(ai.gemini.calls)}회 (${gPct}%) · 입 ${numFmt(ai.gemini.inChars)} / 출 ${numFmt(ai.gemini.outChars)}자</span>
         <span><b style="color:#34d399">■ 무료 AI (FreeLLMAPI)</b> ${numFmt(ai.free.calls)}회 (${fPct}%) · 자동전환 ${numFmt(ai.free.fallback)}회 · 외부중계 ${numFmt(ai.free.viaRelay)}회</span>
-        <span><b style="color:#c084fc">■ Claude Code (입체그림)</b> ${numFmt(ai.claude.calls)}회 (${cPct}%) · 출 ${numFmt(ai.claude.outChars)}자</span>
+        <span><b style="color:#c084fc">■ 정밀도해 (Antigravity·Claude)</b> ${numFmt(ai.claude.calls)}회 (${cPct}%) · 출 ${numFmt(ai.claude.outChars)}자</span>
       </div>
       <div class="ratio"><div class="rg" style="width:${gPct}%"></div><div class="rf" style="width:${fPct}%"></div><div class="rc" style="width:${cPct}%"></div></div>
       <div class="note">${pLbl} 총 입출력 ${numFmt(ai.inChars+ai.outChars)}자 (추정 약 ${numFmt(estTok(ai.inChars+ai.outChars))} 토큰) · 오류 ${numFmt(ai.err)}건</div>
@@ -507,7 +508,7 @@ function renderAi(ai,pLbl){
       const o=s.usageByDay&&s.usageByDay[d];if(!o)continue;
       g+=(o.gemini&&o.gemini.calls)||0;
       f+=(o.free&&o.free.calls)||0;
-      c+=(o.claude&&o.claude.calls)||0;
+      c+=((o.claude&&o.claude.calls)||0)+((o.agy&&o.agy.calls)||0);
     }
     days.push({d,lbl:d.slice(5),g,f,c,t:g+f+c});
   }
@@ -520,7 +521,7 @@ function renderAi(ai,pLbl){
   // 사용자별 사용량 테이블
   const users=Object.values(ai.byUser).sort((a,b)=>b.calls-a.calls);
   $('#userAiTbl').innerHTML=users.length
-    ? `<table><thead><tr><th>사용자(메모 코드)</th><th>총 호출</th><th>Gemini</th><th>무료 AI</th><th>Claude</th><th>자동 전환</th><th>오류</th><th>추정 토큰</th><th>최근 접속</th></tr></thead>
+    ? `<table><thead><tr><th>사용자(메모 코드)</th><th>총 호출</th><th>Gemini</th><th>무료 AI</th><th>정밀도해</th><th>자동 전환</th><th>오류</th><th>추정 토큰</th><th>최근 접속</th></tr></thead>
        <tbody>${users.map(u=>`<tr>
          <td><button type="button" class="code-btn" data-alias="${esc(u.code)}">${esc(userLabel(u.code))}</button></td>
          <td><b>${numFmt(u.calls)}회</b></td>
@@ -543,6 +544,7 @@ function renderLogs(){
   all.sort((a,b)=>(b.at||0)-(a.at||0));
   if(logFilter==='gemini')all=all.filter(x=>x.prov==='gemini');
   else if(logFilter==='free')all=all.filter(x=>x.prov==='free');
+  else if(logFilter==='agy')all=all.filter(x=>x.prov==='agy');
   else if(logFilter==='claude')all=all.filter(x=>x.prov==='claude');
   else if(logFilter==='fb')all=all.filter(x=>x.fallback);
   else if(logFilter==='err')all=all.filter(x=>!x.ok);
@@ -555,7 +557,7 @@ function renderLogs(){
       <td style="white-space:nowrap">${fmtTime(x.at)}</td>
       <td><button type="button" class="code-btn" data-alias="${esc(x.code)}">${esc(userLabel(x.code))}</button></td>
       <td><b>${esc(x.feature||'-')}</b></td>
-      <td><span class="badge ${x.prov==='free'?'b-fr':x.prov==='claude'?'b-cl':'b-gm'}">${x.prov==='free'?'무료 AI':x.prov==='claude'?'Claude Code':'Gemini'}</span> ${x.fallback?'<span class="badge b-fb">자동전환</span>':''} ${x.viaRelay?'<span class="badge b-ver">외부중계</span>':''} <span class="note">${esc(x.model||'')}</span></td>
+      <td><span class="badge ${x.prov==='free'?'b-fr':(x.prov==='claude'||x.prov==='agy')?'b-cl':'b-gm'}">${x.prov==='free'?'무료 AI':x.prov==='agy'?'🚀 Antigravity':x.prov==='claude'?'Claude Code':'Gemini'}</span> ${x.fallback?'<span class="badge b-fb">자동전환</span>':''} ${x.viaRelay?'<span class="badge b-ver">외부중계</span>':''} <span class="note">${esc(x.model||'')}</span></td>
       <td style="white-space:nowrap">${numFmt(x.inChars)} / ${numFmt(x.outChars)}자</td>
       <td style="white-space:nowrap">${x.ms?(x.ms/1000).toFixed(1)+'초':'-'}</td>
       <td>${x.ok?'<span class="badge b-on">성공</span>':`<span class="badge b-err" title="${esc(x.err||'')}">오류</span> <span class="note">${esc((x.err||'').slice(0,45))}</span>`}</td>
