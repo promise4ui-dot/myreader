@@ -60,7 +60,13 @@ async function boot(j){
 }
 (async()=>{
   const k=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||st().shareKey||'';
-  if(k){try{const j=await (await fetch(S+'?k='+encodeURIComponent(k),{cache:'no-store'})).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}}
+  if(k){
+    const cached=localStorage.getItem('mr_app')||'';
+    if(cached&&/^<!DOCTYPE html>/i.test(cached)&&/[#&](?:manual|tool=|page=|video=|view=|chat|ipche)\b/.test(location.hash)){
+      document.open();document.write(cached);document.close();return;
+    }
+    try{const j=await (await fetch(S+'?k='+encodeURIComponent(k),{cache:'no-store'})).json();if(j.t){keep(k);return boot(j)}}catch(e){const h=localStorage.getItem('mr_app');if(h){document.open();document.write(h);document.close();return}}
+  }
   document.getElementById('ld').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
   f.onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='확인 중…';
     try{const j=await (await fetch(S+'?pin='+encodeURIComponent(document.getElementById('pin').value.replace(/\D/g,'')))).json();
