@@ -444,7 +444,7 @@ function renderAll(){
     <div class="kpi gm"><span class="kl">🤖 AI 호출 (${pLbl})</span><div class="kv">${numFmt(ai.calls)}회</div><div class="ks">성공률 ${okRate}% · 오류 ${numFmt(ai.err)}건 · 추정 ${numFmt(estTok(ai.inChars+ai.outChars))} tok</div></div>
     <div class="kpi hl"><span class="kl">⚡ Gemini · 무료 · 정밀도해</span><div class="kv">${numFmt(ai.gemini.calls)} / ${numFmt(ai.free.calls)} / ${numFmt(ai.claude.calls)}</div><div class="ks">자동 전환 ${numFmt(ai.fallback)}회 · 외부중계 ${numFmt(ai.viaRelay)}회</div></div>
     <div class="kpi ${relayInfo&&relayInfo.active?'ok':'warn'}"><span class="kl">💻 노트북 무료 AI 중계</span><div class="kv">${relayInfo&&relayInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${relayInfo&&relayInfo.at?`마지막 신호 ${agoTxt(relayInfo.at)}`:'신호 없음'} · 드라이브 ${qTxt}</div></div>
-    <div class="kpi ${anaInfo&&anaInfo.active?'ok':'warn'}"><span class="kl">🧊 입체그림 노트북 중계</span><div class="kv">${anaInfo&&anaInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${anaInfo&&anaInfo.at?`마지막 신호 ${agoTxt(anaInfo.at)}`:'신호 없음'}${anaInfo&&anaInfo.ver?' · '+esc(anaInfo.ver.slice(0,30)):''}</div></div>
+    <div class="kpi ${anaInfo&&anaInfo.active?'ok':'warn'}"><span class="kl">🧊 입체그림 노트북 중계</span><div class="kv">${anaInfo&&anaInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${anaInfo&&anaInfo.at?`마지막 신호 ${agoTxt(anaInfo.at)}`:'신호 없음'}${anaInfo&&anaInfo.ver?' · '+esc(anaInfo.ver.slice(0,48)):''}</div></div>
   `;
 
   renderSessions(online,todayDev);
