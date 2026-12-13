@@ -76,6 +76,7 @@ tr:hover td{background:#ffffff06}
 .b-off{background:#64748b22;color:#94a3b8;border:1px solid #47556955}
 .b-gm{background:#3b82f624;color:#93c5fd;border:1px solid #3b82f655}
 .b-fr{background:#10b98124;color:#6ee7b7;border:1px solid #10b98155}
+.b-cl{background:#a855f724;color:#d8b4fe;border:1px solid #a855f755}
 .b-fb{background:#f59e0b24;color:#fcd34d;border:1px solid #f59e0b55}
 .b-err{background:#ef444424;color:#fca5a5;border:1px solid #ef444455}
 .b-ver{background:#a855f724;color:#d8b4fe;border:1px solid #a855f755}
@@ -84,7 +85,7 @@ tr:hover td{background:#ffffff06}
 
 /* 차트 바 */
 .ratio{height:14px;border-radius:99px;overflow:hidden;display:flex;background:#0a0e15;border:1px solid var(--li)}
-.ratio .rg{background:var(--gm);transition:width .3s}.ratio .rf{background:var(--fr);transition:width .3s}
+.ratio .rg{background:var(--gm);transition:width .3s}.ratio .rf{background:var(--fr);transition:width .3s}.ratio .rc{background:var(--pur);transition:width .3s}
 .bars{display:grid;gap:8px}
 .brow{display:grid;grid-template-columns:115px minmax(0,1fr) 68px;gap:10px;align-items:center;font-size:13px}
 .btrack{height:10px;background:#0a0e15;border-radius:99px;overflow:hidden;border:1px solid var(--li)}
@@ -92,7 +93,7 @@ tr:hover td{background:#ffffff06}
 .daychart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:140px;padding-top:14px}
 .dcol{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
 .dstack{width:100%;max-width:40px;display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden;min-height:2px;background:#1e293b}
-.dstack .dg{background:var(--gm)}.dstack .df{background:var(--fr)}
+.dstack .dg{background:var(--gm)}.dstack .df{background:var(--fr)}.dstack .dc{background:var(--pur)}
 .dcol small{font-size:11px;color:var(--mu)}.dcol b{font-size:11.5px;color:var(--ink)}
 .empty{padding:28px;text-align:center;color:var(--mu);font-size:14px}
 .note{font-size:12.5px;color:var(--mu)}
@@ -166,7 +167,7 @@ tr:hover td{background:#ffffff06}
         <div id="featBars" class="bars"></div>
       </div>
       <div>
-        <h3 style="margin:0 0 10px;font-size:14.5px">📅 최근 7일 일별 AI 호출 (파랑: Gemini · 초록: 무료 AI)</h3>
+        <h3 style="margin:0 0 10px;font-size:14.5px">📅 최근 7일 일별 AI 호출 (파랑: Gemini · 초록: 무료 AI · 보라: Claude)</h3>
         <div id="dayChart" class="daychart"></div>
       </div>
     </div>
@@ -183,6 +184,7 @@ tr:hover td{background:#ffffff06}
         <button data-l="all" class="on">전체</button>
         <button data-l="gemini">Gemini</button>
         <button data-l="free">무료 AI</button>
+        <button data-l="claude">Claude</button>
         <button data-l="fb">🔄 자동 전환</button>
         <button data-l="err">❌ 오류만</button>
       </div>
@@ -201,7 +203,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 let gTok=null, shareKey='', rootId='', cfgFid=null;
 let adminCfg={pwHash:'',aliases:{}};
-let sessions=[], relayInfo=null, quotaInfo=null, appInfo=null;
+let sessions=[], relayInfo=null, anaInfo=null, quotaInfo=null, appInfo=null;
 let sessFilter='online', period='today', logFilter='all';
 let autoOn=true, autoTimer=null, loading=false;
 
@@ -354,9 +356,10 @@ async function refreshAll(){
   lt.textContent='불러오는 중…';
   try{
     const root=await getRoot();
-    const [sRes,rRes,aRes,qRes]=await Promise.all([
+    const [sRes,rRes,arRes,aRes,qRes]=await Promise.all([
       gf(`${DAPI}/files?q=${encodeURIComponent(`'${root}' in parents and appProperties has {key='mr' and value='sess'} and trashed=false`)}&fields=files(id,name,modifiedTime)&pageSize=200&spaces=drive`).then(r=>r.json()),
       gf(`${DAPI}/files?q=${encodeURIComponent(`'${root}' in parents and appProperties has {key='mr' and value='relay'} and trashed=false`)}&fields=files(id,modifiedTime)&spaces=drive`).then(r=>r.json()),
+      gf(`${DAPI}/files?q=${encodeURIComponent(`'${root}' in parents and appProperties has {key='mr' and value='arelay'} and trashed=false`)}&fields=files(id,modifiedTime,description)&spaces=drive`).then(r=>r.json()).catch(()=>({})),
       gf(`${DAPI}/files?q=${encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime,size)&spaces=drive`).then(r=>r.json()),
       gf(`${DAPI}/about?fields=storageQuota`).then(r=>r.json()).catch(()=>({}))
     ]);
@@ -370,6 +373,8 @@ async function refreshAll(){
     sessions=list.filter(Boolean).sort((a,b)=>(b.lastSeen||b._mt)-(a.lastSeen||a._mt));
     const rf=(rRes.files||[])[0];
     relayInfo=rf?{at:Date.parse(rf.modifiedTime),active:Date.now()-Date.parse(rf.modifiedTime)<100e3}:{at:0,active:false};
+    const arf=(arRes.files||[])[0];
+    anaInfo=arf?{at:Date.parse(arf.modifiedTime),active:Date.now()-Date.parse(arf.modifiedTime)<100e3,ver:arf.description||''}:{at:0,active:false,ver:''};
     appInfo=(aRes.files||[])[0]||null;
     quotaInfo=(qRes&&qRes.storageQuota)||null;
     lp.classList.add('on');
@@ -396,13 +401,14 @@ function aggAi(daysSet){
   const tot={calls:0,ok:0,err:0,fallback:0,viaRelay:0,inChars:0,outChars:0,
     gemini:{calls:0,ok:0,err:0,inChars:0,outChars:0},
     free:{calls:0,ok:0,err:0,fallback:0,viaRelay:0,inChars:0,outChars:0},
+    claude:{calls:0,ok:0,err:0,inChars:0,outChars:0},
     byFeature:{},byUser:{}};
   for(const s of sessions){
     const uKey=s.code||s.sid;
     for(const [day,obj] of Object.entries(s.usageByDay||{})){
       if(daysSet&&!daysSet.has(day))continue;
       for(const [pk,b] of Object.entries(obj||{})){
-        const k=pk==='free'?'free':'gemini';
+        const k=pk==='free'?'free':pk==='claude'?'claude':'gemini';
         const c=b.calls||0;
         tot.calls+=c; tot.ok+=(b.ok||0); tot.err+=(b.err||0);
         tot.fallback+=(b.fallback||0); tot.viaRelay+=(b.viaRelay||0);
@@ -413,7 +419,7 @@ function aggAi(daysSet){
         for(const [fn,fc] of Object.entries(b.byFeature||{})){
           tot.byFeature[fn]=(tot.byFeature[fn]||0)+fc;
         }
-        const u=tot.byUser[uKey]=tot.byUser[uKey]||{code:uKey,calls:0,gemini:0,free:0,fb:0,err:0,chars:0,lastSeen:0};
+        const u=tot.byUser[uKey]=tot.byUser[uKey]||{code:uKey,calls:0,gemini:0,free:0,claude:0,fb:0,err:0,chars:0,lastSeen:0};
         u.calls+=c; u[k]+=c; u.fb+=(b.fallback||0); u.err+=(b.err||0);
         u.chars+=(b.inChars||0)+(b.outChars||0);
         u.lastSeen=Math.max(u.lastSeen,s.lastSeen||0);
@@ -435,8 +441,9 @@ function renderAll(){
   $('#kpiGrid').innerHTML=`
     <div class="kpi ok"><span class="kl">🟢 현재 실시간 접속자</span><div class="kv">${online.length}명</div><div class="ks">오늘 접속 기기 ${todayDev.length}대 · 누적 ${sessions.length}대</div></div>
     <div class="kpi gm"><span class="kl">🤖 AI 호출 (${pLbl})</span><div class="kv">${numFmt(ai.calls)}회</div><div class="ks">성공률 ${okRate}% · 오류 ${numFmt(ai.err)}건 · 추정 ${numFmt(estTok(ai.inChars+ai.outChars))} tok</div></div>
-    <div class="kpi hl"><span class="kl">⚡ Gemini · 무료 AI 분담</span><div class="kv">${numFmt(ai.gemini.calls)} / ${numFmt(ai.free.calls)}</div><div class="ks">자동 전환 ${numFmt(ai.fallback)}회 · 외부중계 ${numFmt(ai.viaRelay)}회</div></div>
+    <div class="kpi hl"><span class="kl">⚡ Gemini · 무료 · Claude</span><div class="kv">${numFmt(ai.gemini.calls)} / ${numFmt(ai.free.calls)} / ${numFmt(ai.claude.calls)}</div><div class="ks">자동 전환 ${numFmt(ai.fallback)}회 · 외부중계 ${numFmt(ai.viaRelay)}회</div></div>
     <div class="kpi ${relayInfo&&relayInfo.active?'ok':'warn'}"><span class="kl">💻 노트북 무료 AI 중계</span><div class="kv">${relayInfo&&relayInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${relayInfo&&relayInfo.at?`마지막 신호 ${agoTxt(relayInfo.at)}`:'신호 없음'} · 드라이브 ${qTxt}</div></div>
+    <div class="kpi ${anaInfo&&anaInfo.active?'ok':'warn'}"><span class="kl">🧊 입체그림 Claude 중계</span><div class="kv">${anaInfo&&anaInfo.active?'활성':'대기/꺼짐'}</div><div class="ks">${anaInfo&&anaInfo.at?`마지막 신호 ${agoTxt(anaInfo.at)}`:'신호 없음'}${anaInfo&&anaInfo.ver?' · '+esc(anaInfo.ver.slice(0,22)):''}</div></div>
   `;
 
   renderSessions(online,todayDev);
@@ -471,15 +478,17 @@ function renderSessions(online,todayDev){
 }
 
 function renderAi(ai,pLbl){
-  const gPct=ai.calls?Math.round(ai.gemini.calls/ai.calls*100):50;
-  const fPct=ai.calls?100-gPct:50;
+  const gPct=ai.calls?Math.round(ai.gemini.calls/ai.calls*100):0;
+  const cPct=ai.calls?Math.round(ai.claude.calls/ai.calls*100):0;
+  const fPct=ai.calls?Math.max(0,100-gPct-cPct):0;
   $('#aiSummary').innerHTML=`
     <div style="display:grid;gap:8px">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13.5px">
-        <span><b style="color:#60a5fa">■ Gemini</b> ${numFmt(ai.gemini.calls)}회 (${ai.calls?gPct:0}%) · 입력 ${numFmt(ai.gemini.inChars)}자 / 출력 ${numFmt(ai.gemini.outChars)}자</span>
-        <span><b style="color:#34d399">■ 무료 AI (FreeLLMAPI)</b> ${numFmt(ai.free.calls)}회 (${ai.calls?fPct:0}%) · 자동전환 ${numFmt(ai.free.fallback)}회 · 외부중계 ${numFmt(ai.free.viaRelay)}회</span>
+        <span><b style="color:#60a5fa">■ Gemini</b> ${numFmt(ai.gemini.calls)}회 (${gPct}%) · 입 ${numFmt(ai.gemini.inChars)} / 출 ${numFmt(ai.gemini.outChars)}자</span>
+        <span><b style="color:#34d399">■ 무료 AI (FreeLLMAPI)</b> ${numFmt(ai.free.calls)}회 (${fPct}%) · 자동전환 ${numFmt(ai.free.fallback)}회 · 외부중계 ${numFmt(ai.free.viaRelay)}회</span>
+        <span><b style="color:#c084fc">■ Claude Code (입체그림)</b> ${numFmt(ai.claude.calls)}회 (${cPct}%) · 출 ${numFmt(ai.claude.outChars)}자</span>
       </div>
-      <div class="ratio"><div class="rg" style="width:${ai.calls?gPct:0}%"></div><div class="rf" style="width:${ai.calls?fPct:0}%"></div></div>
+      <div class="ratio"><div class="rg" style="width:${gPct}%"></div><div class="rf" style="width:${fPct}%"></div><div class="rc" style="width:${cPct}%"></div></div>
       <div class="note">${pLbl} 총 입출력 ${numFmt(ai.inChars+ai.outChars)}자 (추정 약 ${numFmt(estTok(ai.inChars+ai.outChars))} 토큰) · 오류 ${numFmt(ai.err)}건</div>
     </div>`;
 
@@ -493,29 +502,31 @@ function renderAi(ai,pLbl){
   const days=[];
   for(let i=6;i>=0;i--){
     const d=todayStr(i);
-    let g=0,f=0;
+    let g=0,f=0,c=0;
     for(const s of sessions){
       const o=s.usageByDay&&s.usageByDay[d];if(!o)continue;
       g+=(o.gemini&&o.gemini.calls)||0;
       f+=(o.free&&o.free.calls)||0;
+      c+=(o.claude&&o.claude.calls)||0;
     }
-    days.push({d,lbl:d.slice(5),g,f,t:g+f});
+    days.push({d,lbl:d.slice(5),g,f,c,t:g+f+c});
   }
   const dMax=Math.max(1,...days.map(x=>x.t));
   $('#dayChart').innerHTML=days.map(x=>{
-    const gh=Math.round(x.g/dMax*96), fh=Math.round(x.f/dMax*96);
-    return `<div class="dcol" title="${x.d}: Gemini ${x.g}회, 무료AI ${x.f}회"><b>${x.t||''}</b><div class="dstack"><div class="dg" style="height:${gh}px"></div><div class="df" style="height:${fh}px"></div></div><small>${x.lbl}</small></div>`;
+    const gh=Math.round(x.g/dMax*96), fh=Math.round(x.f/dMax*96), ch=Math.round(x.c/dMax*96);
+    return `<div class="dcol" title="${x.d}: Gemini ${x.g}회, 무료AI ${x.f}회, Claude ${x.c}회"><b>${x.t||''}</b><div class="dstack"><div class="dg" style="height:${gh}px"></div><div class="df" style="height:${fh}px"></div><div class="dc" style="height:${ch}px"></div></div><small>${x.lbl}</small></div>`;
   }).join('');
 
   // 사용자별 사용량 테이블
   const users=Object.values(ai.byUser).sort((a,b)=>b.calls-a.calls);
   $('#userAiTbl').innerHTML=users.length
-    ? `<table><thead><tr><th>사용자(메모 코드)</th><th>총 호출</th><th>Gemini</th><th>무료 AI</th><th>자동 전환</th><th>오류</th><th>추정 토큰</th><th>최근 접속</th></tr></thead>
+    ? `<table><thead><tr><th>사용자(메모 코드)</th><th>총 호출</th><th>Gemini</th><th>무료 AI</th><th>Claude</th><th>자동 전환</th><th>오류</th><th>추정 토큰</th><th>최근 접속</th></tr></thead>
        <tbody>${users.map(u=>`<tr>
          <td><button type="button" class="code-btn" data-alias="${esc(u.code)}">${esc(userLabel(u.code))}</button></td>
          <td><b>${numFmt(u.calls)}회</b></td>
          <td><span class="badge b-gm">${numFmt(u.gemini)}</span></td>
          <td><span class="badge b-fr">${numFmt(u.free)}</span></td>
+         <td>${u.claude?`<span class="badge b-cl">${numFmt(u.claude)}</span>`:'-'}</td>
          <td>${u.fb?`<span class="badge b-fb">${numFmt(u.fb)}</span>`:'-'}</td>
          <td>${u.err?`<span class="badge b-err">${numFmt(u.err)}</span>`:'0'}</td>
          <td>${numFmt(estTok(u.chars))}</td>
@@ -532,6 +543,7 @@ function renderLogs(){
   all.sort((a,b)=>(b.at||0)-(a.at||0));
   if(logFilter==='gemini')all=all.filter(x=>x.prov==='gemini');
   else if(logFilter==='free')all=all.filter(x=>x.prov==='free');
+  else if(logFilter==='claude')all=all.filter(x=>x.prov==='claude');
   else if(logFilter==='fb')all=all.filter(x=>x.fallback);
   else if(logFilter==='err')all=all.filter(x=>!x.ok);
   const show=all.slice(0,60);
@@ -543,7 +555,7 @@ function renderLogs(){
       <td style="white-space:nowrap">${fmtTime(x.at)}</td>
       <td><button type="button" class="code-btn" data-alias="${esc(x.code)}">${esc(userLabel(x.code))}</button></td>
       <td><b>${esc(x.feature||'-')}</b></td>
-      <td><span class="badge ${x.prov==='free'?'b-fr':'b-gm'}">${x.prov==='free'?'무료 AI':'Gemini'}</span> ${x.fallback?'<span class="badge b-fb">자동전환</span>':''} ${x.viaRelay?'<span class="badge b-ver">외부중계</span>':''} <span class="note">${esc(x.model||'')}</span></td>
+      <td><span class="badge ${x.prov==='free'?'b-fr':x.prov==='claude'?'b-cl':'b-gm'}">${x.prov==='free'?'무료 AI':x.prov==='claude'?'Claude Code':'Gemini'}</span> ${x.fallback?'<span class="badge b-fb">자동전환</span>':''} ${x.viaRelay?'<span class="badge b-ver">외부중계</span>':''} <span class="note">${esc(x.model||'')}</span></td>
       <td style="white-space:nowrap">${numFmt(x.inChars)} / ${numFmt(x.outChars)}자</td>
       <td style="white-space:nowrap">${x.ms?(x.ms/1000).toFixed(1)+'초':'-'}</td>
       <td>${x.ok?'<span class="badge b-on">성공</span>':`<span class="badge b-err" title="${esc(x.err||'')}">오류</span> <span class="note">${esc((x.err||'').slice(0,45))}</span>`}</td>
