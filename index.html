@@ -1,18 +1,37 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyReader NCS — 무료 AI 교재 리더</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#12161d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyReader NCS — 무료 AI 교재 리더</title>
+<meta name="description" content="NCS 자동차정비 교재를 AI로 읽어 주는 무료 리더 MyReader — 초대 번호로 들어올 수 있어요.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12161d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+<link rel="dns-prefetch" href="https://script.googleusercontent.com">
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#12161d;color:#e9ecf1}
 .card{width:min(420px,100%);background:#1a2029;border:1px solid #2e3746;border-radius:18px;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
-.brand{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+h1.brand{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
 .brand span{background:linear-gradient(transparent 68%,rgba(255,214,10,.78) 68%);padding:0 2px}
 .sub{color:#8b93a3;font-size:14px;margin:0 0 18px}
 .loader{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 0;text-align:center}
 .loader[hidden]{display:none!important}
 .spin{width:36px;height:36px;border:3.5px solid #2e3746;border-top-color:#ffd60a;border-radius:50%;animation:sp .8s linear infinite}
+.spin[hidden]{display:none!important}
 @keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:1.6s}}
 #m{margin:0;font-size:15px;color:#e2e8f0;font-weight:600}
 .lsub{margin:0;font-size:13px;color:#8b93a3}
+.actions{display:flex;gap:8px;width:100%;margin-top:6px}
+.actions[hidden]{display:none!important}
+.actions button{flex:1;font-size:14px;padding:10px 12px}
+.btn-sub{background:#2a3342;color:#e2e8f0}
 form{display:grid;gap:12px}
 form[hidden]{display:none!important}
 label{display:grid;gap:6px;font-size:14px;color:#cbd5e1;font-weight:600}
@@ -20,62 +39,197 @@ input{font-size:28px;letter-spacing:.22em;text-align:center;width:100%;padding:1
 input:focus{border-color:#ffd60a}
 button{font-size:17px;font-weight:700;padding:13px;border-radius:12px;border:0;background:#ffd60a;color:#111;cursor:pointer}
 button:hover{filter:brightness(1.06)}
+button:disabled{filter:grayscale(.35) brightness(.85);cursor:wait}
 #e{color:#f87171;font-size:14px;margin:0;min-height:1.2em}
 .hint{color:#8b93a3;font-size:13px;margin:0;line-height:1.5}
-</style></head>
-<body><div class="card">
-<div class="brand">My<span>Reader</span></div>
-<p class="sub">NCS 자동차정비 · 무료 AI 교재 리더</p>
-<div id="ld" class="loader" role="status" aria-live="polite"><div class="spin"></div><p id="m">MyReader 앱을 불러오는 중입니다…</p><p class="lsub">잠시만 기다려 주세요</p></div>
-<form id="f" hidden><label>초대 번호 6자리<input id="pin" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000000"></label><button>들어가기</button><p id="e"></p><p class="hint">번호는 MyReader 주인에게 받으세요. 처음 한 번만 넣으면 그다음부터는 바로 열려요.</p></form>
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 class="brand">My<span>Reader</span></h1>
+  <p class="sub">NCS 자동차정비 · 무료 AI 교재 리더</p>
+  <div id="ld" class="loader" role="status" aria-live="polite">
+    <div id="sp" class="spin"></div>
+    <p id="m">MyReader 앱을 불러오는 중입니다…</p>
+    <p id="lsub" class="lsub">잠시만 기다려 주세요</p>
+    <div id="act" class="actions" hidden>
+      <button id="retry" type="button">다시 시도</button>
+      <button id="repin" type="button" class="btn-sub">초대 번호 입력</button>
+    </div>
+  </div>
+  <form id="f" hidden>
+    <label for="pin">초대 번호 6자리
+      <input id="pin" inputmode="numeric" maxlength="6" enterkeyhint="go" autocomplete="off" placeholder="000000">
+    </label>
+    <button id="go" type="submit">들어가기</button>
+    <p id="e" aria-live="polite"></p>
+    <p class="hint">번호는 MyReader 주인에게 받으세요. 처음 한 번만 넣으면 그다음부터는 바로 열려요.</p>
+  </form>
 </div>
 <script>
-// 앱 본체는 주인의 구글 드라이브(MyReader 앱 파일)에서 받아요. 앱을 고치면 드라이브 파일만 바꾸면 돼요.
 const S='https://script.google.com/macros/s/AKfycbzkGU5SfwqOYX6YQxBMD7RiaT25CzcNsCpAMVVllI2zNIdB4srBBoZyzaObxOHhnfNtng/exec';
 const D='https://www.googleapis.com/drive/v3/files';
+const DEV=/Android/i.test(navigator.userAgent)?'Android':/iPhone|iPad|iPod/i.test(navigator.userAgent)?'iOS':'PC';
+
 const st=()=>{try{return JSON.parse(localStorage.getItem('mr_settings')||'{}')}catch(e){return {}}};
-function keep(k){const s=st();s.shareKey=k;localStorage.setItem('mr_settings',JSON.stringify(s))}
+function keep(k,name,adm){
+  try{
+    const s=st();
+    if(k)s.shareKey=k;
+    if(name)s.shareUser=name;
+    if(adm)s.shareAdmin=adm;
+    localStorage.setItem('mr_settings',JSON.stringify(s));
+  }catch(e){}
+}
+const msg=(t,sub)=>{
+  document.getElementById('m').textContent=t;
+  if(sub!==undefined)document.getElementById('lsub').textContent=sub;
+};
+function showLoader(t,sub='잠시만 기다려 주세요'){
+  document.getElementById('f').hidden=true;
+  document.getElementById('ld').hidden=false;
+  document.getElementById('sp').hidden=false;
+  document.getElementById('act').hidden=true;
+  msg(t,sub);
+}
+function showError(t){
+  document.getElementById('f').hidden=true;
+  document.getElementById('ld').hidden=false;
+  document.getElementById('sp').hidden=true;
+  document.getElementById('act').hidden=false;
+  msg(t,'인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+}
+function showForm(text){
+  document.getElementById('ld').hidden=true;
+  document.getElementById('f').hidden=false;
+  document.getElementById('go').disabled=false;
+  document.getElementById('e').textContent=text||'';
+  document.getElementById('pin').focus();
+}
+async function fetchT(url,opts={},ms=10000){
+  const ac=new AbortController();
+  const id=setTimeout(()=>ac.abort(),ms);
+  try{
+    const res=await fetch(url,{cache:'no-store',...opts,signal:ac.signal});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    return res;
+  }finally{clearTimeout(id);}
+}
+function clearHashAuth(){
+  if(!/[#&][ka]=/.test(location.hash))return;
+  const cleaned=location.hash.replace(/([#&])[ka]=[\w-]+&?/g,'$1').replace(/[#&]+$/,'');
+  history.replaceState(null,'',location.pathname+location.search+cleaned);
+}
+function mountApp(html){
+  const run=()=>{document.open();document.write(html);document.close();};
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',()=>setTimeout(run,0),{once:true});
+  }else{
+    setTimeout(run,0);
+  }
+}
 async function boot(j){
   let h='';
-  document.getElementById('m').textContent='최신 MyReader 버전을 확인하는 중…';
+  const cached=localStorage.getItem('mr_app')||'';
+  const prevMt=localStorage.getItem('mr_app_mt')||'';
+  const hasCache=Boolean(cached&&/^<!DOCTYPE html>/i.test(cached));
+  showLoader('최신 MyReader 버전을 확인하는 중…');
   try{
-    const A={headers:{authorization:'Bearer '+j.t},cache:'no-store'};
-    const l=await (await fetch(D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)',A)).json();
+    const A={headers:{authorization:'Bearer '+j.t}};
+    const l=await (await fetchT(
+      D+'?q='+encodeURIComponent("appProperties has {key='mr' and value='app'} and trashed=false")+'&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)',
+      A,
+      hasCache?4500:10000
+    )).json();
     const f=l.files&&l.files[0];
     if(!f)throw new Error('no app');
-    const prevMt=localStorage.getItem('mr_app_mt')||'';
-    const cached=localStorage.getItem('mr_app')||'';
-    if(cached&&prevMt&&prevMt===f.modifiedTime&&/^<!DOCTYPE html>/i.test(cached)){
+    if(hasCache&&prevMt&&prevMt===f.modifiedTime){
       h=cached;
     }else{
-      document.getElementById('m').textContent=prevMt?'새 버전이 있어 자동으로 업데이트하는 중…':'최신 MyReader 앱을 내려받는 중…';
-      h=await (await fetch(D+'/'+f.id+'?alt=media&t='+Date.now(),A)).text();
+      showLoader(prevMt?'새 버전이 있어 자동으로 업데이트하는 중…':'최신 MyReader 앱을 내려받는 중…');
+      h=await (await fetchT(D+'/'+f.id+'?alt=media',A,15000)).text();
       if(!/^<!DOCTYPE html>/i.test(h))throw new Error('bad app');
-      try{localStorage.setItem('mr_app',h);localStorage.setItem('mr_app_mt',f.modifiedTime||'');localStorage.setItem('mr_app_id',f.id)}catch(e){}
+      try{
+        localStorage.setItem('mr_app',h);
+        localStorage.setItem('mr_app_mt',f.modifiedTime||'');
+        localStorage.setItem('mr_app_id',f.id);
+      }catch(e){}
     }
-  }catch(e){h=localStorage.getItem('mr_app')||''}
-  if(!h){document.getElementById('m').textContent='MyReader를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
-  document.getElementById('m').textContent='앱을 실행하는 중…';
-  document.open();document.write(h);document.close();
-}
-(async()=>{
-  const hk=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||'';
-  const savedK=st().shareKey||'';
-  const k=hk||savedK;
-  if(k){
-    const cached=localStorage.getItem('mr_app')||'';
-    const sameKey=!hk||hk===savedK;
-    if(cached&&/^<!DOCTYPE html>/i.test(cached)&&sameKey){
-      // 이미 최신 앱이 기기에 저장돼 있으면 기다리지 않고 즉시 실행 (버전 비교는 앱 안에서 백그라운드 자동 수행)
-      document.open();document.write(cached);document.close();return;
-    }
-    try{const j=await (await fetch(S+'?k='+encodeURIComponent(k),{cache:'no-store'})).json();if(j.t){keep(k);return boot(j)}}catch(e){if(cached){document.open();document.write(cached);document.close();return}}
+  }catch(e){
+    h=hasCache?cached:'';
   }
-  document.getElementById('ld').hidden=true;const f=document.getElementById('f');f.hidden=false;document.getElementById('pin').focus();
-  f.onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='확인 중…';
-    try{const j=await (await fetch(S+'?pin='+encodeURIComponent(document.getElementById('pin').value.replace(/\D/g,'')))).json();
-      if(j.t&&j.k){keep(j.k);f.hidden=true;document.getElementById('ld').hidden=false;return boot(j)}
-      e.textContent=j.error==='locked'?`잘못 넣은 횟수가 많아 ${j.wait}분 뒤에 다시 넣을 수 있어요.`:'번호가 맞지 않아요. 다시 확인해 주세요.'}
-    catch(x){e.textContent='인터넷 연결을 확인해 주세요.'}};
+  if(!h){showError('MyReader를 불러오지 못했어요.');return;}
+  showLoader('앱을 실행하는 중…');
+  mountApp(h);
+}
+async function start(){
+  if(new URLSearchParams(location.search).get('reset')==='1'){
+    try{
+      localStorage.removeItem('mr_app');
+      localStorage.removeItem('mr_app_mt');
+      localStorage.removeItem('mr_gtok');
+      const s=st();
+      delete s.shareOff;
+      s.store='drive';
+      s.curProj='all';
+      localStorage.setItem('mr_settings',JSON.stringify(s));
+    }catch(e){}
+    history.replaceState(null,'',location.pathname+location.hash);
+  }
+  const hk=(location.hash.match(/[#&]k=([\w-]+)/)||[])[1]||'';
+  const ha=(location.hash.match(/[#&]a=([\w-]+)/)||[])[1]||'';
+  const saved=st();
+  const a=ha||saved.shareAdmin||'';
+  const k=hk||saved.shareKey||'';
+  if(!a&&!k){showForm();return;}
+  const cached=localStorage.getItem('mr_app')||'';
+  const hasCache=Boolean(cached&&/^<!DOCTYPE html>/i.test(cached));
+  showLoader('MyReader 앱을 불러오는 중입니다…');
+  try{
+    const qs=(a?'a='+encodeURIComponent(a):'k='+encodeURIComponent(k))+'&dev='+encodeURIComponent(DEV);
+    const j=await (await fetchT(S+'?'+qs,{},hasCache?4500:10000)).json();
+    if(j&&j.t){
+      keep(j.k||k,j.name,a);
+      clearHashAuth();
+      return boot(j);
+    }
+    showForm(j&&j.error==='disabled'
+      ?'사용이 중지된 초대 번호예요. 주인에게 문의해 주세요.'
+      :'초대 키가 만료되었거나 사용할 수 없어요. 초대 번호를 다시 입력해 주세요.');
+  }catch(e){
+    if(hasCache){mountApp(cached);return;}
+    showError('서버에 연결하지 못했어요.');
+  }
+}
+document.getElementById('retry').addEventListener('click',()=>start());
+document.getElementById('repin').addEventListener('click',()=>showForm());
+(function(){
+  const pin=document.getElementById('pin'),go=document.getElementById('go'),e=document.getElementById('e');
+  pin.addEventListener('input',()=>{pin.value=pin.value.replace(/\D/g,'').slice(0,6)});
+  document.getElementById('f').addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const v=pin.value.replace(/\D/g,'');
+    if(v.length!==6){e.textContent='6자리 번호를 모두 넣어 주세요.';return;}
+    go.disabled=true;e.textContent='확인 중…';
+    try{
+      const j=await (await fetchT(S+'?pin='+encodeURIComponent(v)+'&dev='+encodeURIComponent(DEV),{},10000)).json();
+      if(j&&j.t&&j.k){
+        keep(j.k,j.name,'');
+        clearHashAuth();
+        return boot(j);
+      }
+      e.textContent=(j&&j.error==='locked')
+        ?`잘못 넣은 횟수가 많아 ${j.wait}분 뒤에 다시 넣을 수 있어요.`
+        :(j&&j.error==='disabled')
+        ?'사용이 중지된 초대 번호예요. 주인에게 문의해 주세요.'
+        :'번호가 맞지 않아요. 다시 확인해 주세요.';
+    }catch(x){
+      e.textContent='인터넷 연결을 확인해 주세요.';
+    }
+    go.disabled=false;
+  });
 })();
-</script></body></html>
+start();
+</script>
+</body>
+</html>
